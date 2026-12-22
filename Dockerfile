@@ -21,6 +21,12 @@ WORKDIR /srv
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin twiggy
 COPY --from=python /srv/.venv .venv
 COPY app app
+# Used at release time to migrate and seed the database
+COPY pyproject.toml ./
+COPY migrations migrations
+COPY scripts scripts
+# Owned by the user that runs, because the files may be private to whoever cloned the repo
+COPY --chown=10001 data data
 COPY --from=web /web/dist frontend/dist
 USER 10001
 EXPOSE 8000

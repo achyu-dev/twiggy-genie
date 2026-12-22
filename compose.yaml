@@ -1,34 +1,45 @@
+# Optional: runs the app with its own database, for anyone without PostgreSQL installed
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: twiggy
       POSTGRES_PASSWORD: twiggy
       POSTGRES_DB: twiggy
     ports:
-      # Reachable from this computer only
-      - "127.0.0.1:5432:5432"
+      # This computer only, and not 5432, which a local PostgreSQL already uses
+      - "127.0.0.1:5433:5432"
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U twiggy"]
       interval: 2s
       timeout: 3s
       retries: 15
 
-  app:
+  # Creates the tables and loads the dataset, then exits
+  setup:
     build: .
-    env_file:
-      - path: .env
-        required: false
-    environment:
+    image: twiggy-genie
+    command: ["sh", "-c", "alembic upgrade head && python -m scripts.seed"]
+    environment: &database
       # Inside Compose the database's host name is "db", not "localhost"
       DATABASE_URL: postgresql://twiggy:twiggy@db:5432/twiggy
-    ports:
-      - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy
+
+  app:
+    image: twiggy-genie
+    env_file:
+      - path: .env
+        required: false
+    environment: *database
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
 
 volumes:
   db-data:
