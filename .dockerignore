@@ -1,0 +1,10 @@
+# Only what the Dockerfile copies
+*
+!app
+!frontend
+!pyproject.toml
+!uv.lock
+**/__pycache__
+**/node_modules
+**/dist
+**/.env*

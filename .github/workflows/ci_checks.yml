@@ -1,0 +1,188 @@
+# Adapted from https://github.com/pesu-dev/auth (MIT License)
+name: CI Checks
+
+on:
+  pull_request:
+  push:
+    branches: [dev]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # A new push to a PR replaces its running checks; runs on dev always finish
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  pr_source_checker:
+    name: PR source checker
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check where the PR comes from and goes to
+        if: github.event_name == 'pull_request'
+        env:
+          SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          SOURCE_BRANCH: ${{ github.event.pull_request.head.ref }}
+          TARGET_BRANCH: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$SOURCE_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::Open the PR from a branch in $GITHUB_REPOSITORY, not from a fork."
+            exit 1
+          fi
+          if [ "$SOURCE_BRANCH" = "dev" ] || [ "$SOURCE_BRANCH" = "main" ]; then
+            echo "::error::Create a separate branch for your change; '$SOURCE_BRANCH' cannot be the source."
+            exit 1
+          fi
+          if [ "$TARGET_BRANCH" != "dev" ]; then
+            echo "::error::PRs must target 'dev', not '$TARGET_BRANCH'."
+            exit 1
+          fi
+
+  pre_commit:
+    name: Pre-commit hooks
+    needs: [pr_source_checker]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The secret scan reads every commit
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: Run hooks
+        env:
+          # These have their own jobs or steps
+          SKIP: pytest,prettier,eslint,gitleaks
+          RUFF_OUTPUT_FORMAT: github
+        run: uv run pre-commit run --all-files --show-diff-on-failure
+
+      - name: Scan the full history for secrets
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+
+  test_runner:
+    name: Types, tests and coverage
+    needs: [pr_source_checker]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Check types
+        run: uv run mypy
+
+      - name: Run tests
+        run: uv run pytest --cov
+
+  frontend_checks:
+    name: Frontend checks
+    needs: [pr_source_checker]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  container_checks:
+    name: Container checks
+    needs: [pr_source_checker]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image
+        run: docker build --tag twiggy-genie .
+
+      - name: Check it does not run as root
+        run: |
+          set -euo pipefail
+          uid=$(docker run --rm twiggy-genie id -u)
+          if [ "$uid" != "10001" ]; then
+            echo "::error::The container runs as UID $uid, expected 10001."
+            exit 1
+          fi
+
+      - name: Check it starts and serves the API and web app
+        run: |
+          set -euo pipefail
+          docker run --detach --name smoke --publish 8000:8000 twiggy-genie
+          trap 'docker logs smoke; docker rm --force smoke >/dev/null' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-delay 1 --retry-all-errors http://localhost:8000/health
+          curl --fail --silent --show-error http://localhost:8000/ | grep --quiet 'id="root"'
+
+  version_check:
+    name: Version check
+    needs: [pr_source_checker]
+    # Dependabot cannot raise the version itself
+    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check the version goes up by one step
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if ! git cat-file -e "$BASE_SHA:pyproject.toml" 2>/dev/null; then
+            echo "dev has no pyproject.toml yet, so this PR sets the first version."
+            exit 0
+          fi
+          git show "$BASE_SHA:pyproject.toml" > "$RUNNER_TEMP/base.toml"
+          python3 .github/scripts/check_version_bump.py \
+            --base-pyproject "$RUNNER_TEMP/base.toml" \
+            --head-pyproject pyproject.toml \
+            --head-lock uv.lock
+
+  # The one check that dev requires. It passes only if nothing above failed.
+  greenlight:
+    name: Greenlight
+    needs: [pr_source_checker, pre_commit, test_runner, frontend_checks, container_checks, version_check]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect results
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          [ "$FAILED" = "false" ]
