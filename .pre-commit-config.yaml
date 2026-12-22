@@ -1,0 +1,79 @@
+# Adapted from https://github.com/pesu-dev/auth (MIT License)
+
+# The dataset must stay exactly as provided
+exclude: ^data/
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: check-symlinks
+      - id: trailing-whitespace
+      - id: check-added-large-files
+        # Without it the hook only checks staged files, and a CI checkout has none
+        args: [--enforce-all]
+      - id: check-yaml
+        # pnpm writes two YAML documents into one lockfile, which this hook rejects
+        exclude: ^frontend/pnpm-lock\.yaml$
+      - id: check-toml
+      - id: debug-statements
+      - id: name-tests-test
+        args: [--pytest-test-first]
+
+  - repo: https://github.com/hukkin/mdformat
+    rev: 1.0.0
+    hooks:
+      - id: mdformat
+        additional_dependencies: [mdformat-gfm]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      # Scans staged changes only; CI scans the whole history in its own step
+      - id: gitleaks
+
+  - repo: local
+    hooks:
+      # These run from uv.lock and pnpm-lock.yaml, so local and CI versions are the same
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --frozen ruff check --force-exclude --fix --exit-non-zero-on-fix
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --frozen ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+
+      - id: uv-lock
+        name: uv.lock matches pyproject.toml
+        entry: uv lock --check
+        language: system
+        files: ^(pyproject\.toml|uv\.lock)$
+        pass_filenames: false
+
+      - id: prettier
+        name: prettier
+        entry: pnpm --dir frontend run format
+        language: system
+        files: ^frontend/
+        pass_filenames: false
+
+      - id: eslint
+        name: eslint
+        entry: pnpm --dir frontend run lint
+        language: system
+        files: ^frontend/.*\.(ts|tsx|js)$
+        pass_filenames: false
+
+      - id: pytest
+        name: pytest
+        entry: uv run --frozen pytest --cov --quiet
+        language: system
+        types: [python]
+        pass_filenames: false
