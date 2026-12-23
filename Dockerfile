@@ -1,5 +1,5 @@
 # 1. Build the web app
-FROM node:22-slim AS web
+FROM node:26-slim AS web
 WORKDIR /web
 RUN npm install --global pnpm@12.28.0
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
@@ -15,7 +15,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
 # 3. The image that runs
-FROM python:3.14-slim-trixie
+FROM python:3.15-slim-trixie
 ENV PATH="/srv/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PORT=8000
 WORKDIR /srv
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin twiggy
