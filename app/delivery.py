@@ -12,6 +12,8 @@ EARTH_RADIUS_KM = 6371
 # Roads are longer than a straight line, by about this much in cities
 ROAD_FACTOR = 1.3
 RIDER_SPEED_KMH = 25
+# Well past the edge of every city we serve, but enough to catch a wrong location
+MAX_KM_FROM_CENTRE = 50
 
 
 class Point(NamedTuple):

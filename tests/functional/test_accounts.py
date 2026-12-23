@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.enums import TokenKind
 from app.errors import AppError
-from app.models import Token, User
+from app.models import Profile, Token, User
 from app.security import hash_token
 from app.services.accounts import authenticate
 
@@ -108,6 +108,8 @@ def test_profile_is_replaced(client: TestClient) -> None:
         ({"allergens": ["sesame"]}, "sesame"),
         ({"allergens": "peanut"}, "allergens"),
         ({"lat": 18.5}, "lng"),
+        ({"lat": -90, "lng": -180}, "km from Pune"),
+        ({"lat": 19.076, "lng": 72.8777}, "km from Pune"),  # Mumbai
         ({"address": "   "}, "address"),
     ],
 )
@@ -119,6 +121,37 @@ def test_invalid_profiles_are_refused(client: TestClient, change: dict[str, obje
     assert response.json()["error"]["code"] == "INVALID_REQUEST"
     assert field in response.json()["error"]["message"]
     assert client.get("/api/me").json()["profile"] == STORED_PROFILE
+
+
+def test_stored_profile_with_a_bad_location_can_still_be_read_and_fixed(client: TestClient, session: Session) -> None:
+    sign_up(client)
+    session.execute(update(Profile).values(lat=-90, lng=-180))
+    session.commit()
+
+    assert client.get("/api/me").json()["profile"]["lat"] == -90
+    assert client.put("/api/me/profile", json=PROFILE).json()["profile"] == STORED_PROFILE
+
+
+def test_broken_json_is_explained(client: TestClient) -> None:
+    sign_up(client)
+    response = client.put(
+        "/api/me/profile", content='{"diet": "veg", "city": "Pune",}', headers={"content-type": "application/json"}
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "INVALID_JSON"
+    assert "extra comma" in response.json()["error"]["message"]
+
+
+def test_examples_in_the_docs_work_as_they_are(client: TestClient) -> None:
+    schemas = client.get("/openapi.json").json()["components"]["schemas"]
+    for path, schema, status in (
+        ("/api/auth/signup", "SignUp", 201),
+        ("/api/auth/login", "LogIn", 200),
+        ("/api/eval/token", "FoodRules", 200),
+    ):
+        assert client.post(path, json=schemas[schema]["example"]).status_code == status, path
+    assert client.put("/api/me/profile", json=schemas["ProfileInput"]["example"]).status_code == 200
 
 
 def test_errors_never_repeat_the_password(client: TestClient) -> None:

@@ -14,7 +14,7 @@ from app.schemas.accounts import (
     FoodRules,
     LogIn,
     NewToken,
-    ProfileData,
+    ProfileInput,
     SignUp,
     TokenInfo,
 )
@@ -67,7 +67,7 @@ def read_account(user: CurrentUser) -> Account:
 
 
 @router.put("/me/profile", tags=["account"])
-def replace_profile(body: ProfileData, user: CurrentUser) -> Account:
+def replace_profile(body: ProfileInput, user: CurrentUser) -> Account:
     """Replace the whole profile."""
     accounts.update_profile(user, body)
     return Account.model_validate(user)

@@ -33,6 +33,10 @@ def handle_invalid_request(_: Request, error: RequestValidationError) -> JSONRes
     """Say which fields are wrong. FastAPI's own version repeats the input, which may include a password."""
     problems = []
     for problem in error.errors():
+        if problem["type"] == "json_invalid":
+            reason, position = problem["ctx"]["error"], problem["loc"][-1]
+            message = f"The request is not valid JSON, near character {position}: {reason}. Look for an extra comma."
+            return error_response("INVALID_JSON", message, 422)
         field = ".".join(str(part) for part in problem["loc"][1:]) or "request"
         problems.append(f"{field}: {problem['msg'].removeprefix('Value error, ')}")
     return error_response("INVALID_REQUEST", "; ".join(problems), 422)
