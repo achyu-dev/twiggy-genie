@@ -1,14 +1,16 @@
 [project]
 name = "twiggy-genie"
-version = "0.2.0"
+version = "0.3.0"
 description = "Order food from any AI assistant, over MCP."
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
     "fastapi>=0.168.4",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
+    "pydantic[email]>=2.14.4",
     "sqlalchemy>=2.1.10",
     "uvicorn>=0.58.0",
 ]
@@ -76,6 +78,9 @@ select = [
 [tool.ruff.lint.per-file-ignores]
 # A test's name says what it checks, and imports used only in annotations are fine there
 "tests/**" = ["D1", "TC"]
+# FastAPI and Pydantic read annotations while running, so these imports cannot be moved
+"app/api/**" = ["TC"]
+"app/schemas.py" = ["TC"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

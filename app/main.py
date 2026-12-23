@@ -1,16 +1,41 @@
 """The web service: one FastAPI app that serves the API and the built web app."""
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
+from app.api import accounts
 from app.config import Settings
+from app.errors import AppError
 
 
 class Health(BaseModel):
     """What /health returns."""
 
     status: str
+
+
+def error_response(code: str, message: str, status: int) -> JSONResponse:
+    """Give the errors we raise one shape."""
+    return JSONResponse({"error": {"code": code, "message": message}}, status)
+
+
+def handle_app_error(_: Request, error: AppError) -> JSONResponse:
+    """Report an error the service raised on purpose."""
+    return error_response(error.code, error.message, error.status)
+
+
+def handle_invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
+    """Say which fields are wrong. FastAPI's own version repeats the input, which may include a password."""
+    problems = []
+    for problem in error.errors():
+        field = ".".join(str(part) for part in problem["loc"][1:]) or "request"
+        problems.append(f"{field}: {problem['msg'].removeprefix('Value error, ')}")
+    return error_response("INVALID_REQUEST", "; ".join(problems), 422)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -24,6 +49,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """
     settings = settings or Settings()
     app = FastAPI(title="Twiggy Genie", description="Order food from any AI assistant, over MCP.")
+    app.state.settings = settings
+    # Connects on first use. The ping replaces connections the database closed while idle, as Neon does.
+    app.state.new_session = sessionmaker(create_engine(settings.database_url, pool_pre_ping=True))
+
+    app.exception_handler(AppError)(handle_app_error)
+    app.exception_handler(RequestValidationError)(handle_invalid_request)
+    app.include_router(accounts.router)
 
     @app.get("/health", tags=["system"])
     def health() -> Health:
