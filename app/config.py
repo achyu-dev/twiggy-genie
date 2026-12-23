@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", extra="ignore")
 
     database_url: str = "postgresql://twiggy:twiggy@localhost:5432/twiggy"
+    # Off only for local testing in Safari, which refuses secure cookies on http://localhost
+    cookie_secure: bool = True
     web_dist: Path = PROJECT_ROOT / "frontend" / "dist"
 
     @field_validator("database_url")
