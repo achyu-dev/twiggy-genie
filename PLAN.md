@@ -20,7 +20,7 @@ React app ──► /api/chat (Genie) ──┘                              ▲
 | Area             | Choice                                                                                    |
 | ---------------- | ----------------------------------------------------------------------------------------- |
 | Backend          | Python 3.14, uv, FastAPI, SQLAlchemy, Alembic                                             |
-| Database         | Postgres (Docker locally, Neon when deployed)                                             |
+| Database         | Postgres (installed locally for development, Neon when deployed)                          |
 | MCP              | Official MCP Python SDK, Streamable HTTP                                                  |
 | Agent            | Our own small tool loop, with an OpenAI-compatible LLM adapter (Gemini, Groq, OpenRouter) |
 | Frontend         | React, Vite, TypeScript, Tailwind, shadcn/ui                                              |
@@ -110,12 +110,13 @@ One issue, one branch, one PR, in this order.
 - [ ] Frontend scaffold with ESLint, Prettier, Vitest and Tailwind
 - [ ] Pre-commit hooks, CI workflow and version check adapted from `samplefiles/` (section 7)
 - [ ] Issue and PR templates, `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`, Dependabot and `.env.example`
-- [ ] Dockerfile runs as non-root; Docker Compose starts Postgres and the app
+- [ ] Dockerfile runs as non-root; Docker Compose is an optional way to run Postgres and the app
 - [ ] `greenlight` passes on the PR and is then required on `dev`
 
 ### 2. Database schema and seed
 
 - [ ] Tables for users, profiles, tokens, restaurants, dishes, carts, confirmations, orders and order events
+- [ ] Setup steps for a local Postgres install: a `twiggy` user, a `twiggy` database and a separate `twiggy_test` database
 - [ ] Migrations run cleanly on an empty database
 - [ ] Seed can be repeated safely and keeps ids R001–R120 and D0001–D3000
 
@@ -230,7 +231,7 @@ Based on `samplefiles/`, which comes from another project. It is reference mater
 - **From the sample:** file checks, `mdformat`, Ruff check and format, `uv.lock` check, pytest.
 - **Added:** secret scan, ESLint, Prettier.
 - **Excluded:** `data/`, because the dataset must stay unchanged and `dishes.json` is over the hook's file size limit.
-- The pytest hook needs the Compose database running.
+- The pytest hook needs the local Postgres running. Tests use only `twiggy_test`, so they never touch development data.
 
 ### What we take from `samplefiles/`
 

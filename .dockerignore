@@ -1,6 +1,9 @@
 # Only what the Dockerfile copies
 *
 !app
+!data
+!migrations
+!scripts
 !frontend
 !pyproject.toml
 !uv.lock
