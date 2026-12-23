@@ -1,6 +1,6 @@
 [project]
 name = "twiggy-genie"
-version = "0.3.0"
+version = "0.4.0"
 description = "Order food from any AI assistant, over MCP."
 readme = "README.md"
 requires-python = ">=3.14"
@@ -80,7 +80,7 @@ select = [
 "tests/**" = ["D1", "TC"]
 # FastAPI and Pydantic read annotations while running, so these imports cannot be moved
 "app/api/**" = ["TC"]
-"app/schemas.py" = ["TC"]
+"app/schemas/**" = ["TC"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

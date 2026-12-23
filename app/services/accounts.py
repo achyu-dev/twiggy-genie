@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from app.schemas import FoodRules, ProfileData
+    from app.schemas.accounts import FoodRules, ProfileData
 
 SESSION_LIFETIME = timedelta(days=30)
 EVAL_TOKEN_LIFETIME = timedelta(days=7)

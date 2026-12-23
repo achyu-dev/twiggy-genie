@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.api import accounts
+from app.api import accounts, catalogue
 from app.config import Settings
 from app.errors import AppError
 
@@ -56,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.exception_handler(AppError)(handle_app_error)
     app.exception_handler(RequestValidationError)(handle_invalid_request)
     app.include_router(accounts.router)
+    app.include_router(catalogue.router)
 
     @app.get("/health", tags=["system"])
     def health() -> Health:

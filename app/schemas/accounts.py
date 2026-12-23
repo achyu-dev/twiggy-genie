@@ -29,7 +29,8 @@ def _normalise(value: object) -> object:
     return value
 
 
-type Allergens = Annotated[
+# Not a `type` alias: FastAPI would not see that it is a list, and would read only one query parameter
+Allergens = Annotated[
     list[Allergen], BeforeValidator(_normalise), Field(description='Common names work too, such as "peanuts"')
 ]
 

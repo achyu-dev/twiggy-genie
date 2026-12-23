@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request, Response
 from app.api.deps import SESSION_COOKIE, CurrentUser, SessionCookie, SessionDep
 from app.enums import TokenKind
 from app.models import User
-from app.schemas import (
+from app.schemas.accounts import (
     Account,
     CreatedToken,
     EvalToken,
