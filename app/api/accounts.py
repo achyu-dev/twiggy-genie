@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import APIRouter, Request, Response
 
-from app.api.deps import SESSION_COOKIE, CurrentUser, SessionCookie, SessionDep
+from app.api.deps import SESSION_COOKIE, Address, CurrentUser, RateLimitsDep, SessionCookie, SessionDep
 from app.enums import TokenKind
 from app.models import User
 from app.schemas.accounts import (
@@ -37,16 +37,23 @@ def start_session(request: Request, response: Response, session: SessionDep, use
 
 
 @router.post("/auth/signup", status_code=201, tags=["account"])
-def sign_up(body: SignUp, request: Request, response: Response, session: SessionDep) -> Account:
+def sign_up(
+    body: SignUp, request: Request, response: Response, session: SessionDep, limits: RateLimitsDep, address: Address
+) -> Account:
     """Create an account and log in."""
+    limits.new_users.count(address)
     user = accounts.sign_up(session, body.email, body.password, body.profile)
     start_session(request, response, session, user)
     return Account.model_validate(user)
 
 
 @router.post("/auth/login", tags=["account"])
-def log_in(body: LogIn, request: Request, response: Response, session: SessionDep) -> Account:
+def log_in(
+    body: LogIn, request: Request, response: Response, session: SessionDep, limits: RateLimitsDep, address: Address
+) -> Account:
     """Log in."""
+    limits.login_address.count(address)
+    limits.login.count(f"{address} {body.email}")
     user = accounts.log_in(session, body.email, body.password)
     start_session(request, response, session, user)
     return Account.model_validate(user)
@@ -93,8 +100,9 @@ def revoke_token(token_id: uuid.UUID, user: CurrentUser, session: SessionDep) ->
 
 
 @router.post("/eval/token", tags=["evaluation"])
-def create_eval_token(body: FoodRules, session: SessionDep) -> EvalToken:
+def create_eval_token(body: FoodRules, session: SessionDep, limits: RateLimitsDep, address: Address) -> EvalToken:
     """Create a fresh test user with this profile, and return an MCP token for them."""
+    limits.new_users.count(address)
     user = accounts.create_eval_user(session, body)
     _, value = accounts.issue_token(
         session, user, TokenKind.MCP, name="Evaluation", lifetime=accounts.EVAL_TOKEN_LIFETIME

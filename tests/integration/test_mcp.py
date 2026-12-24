@@ -10,6 +10,7 @@ from typing import Any, Literal
 import httpx2
 import pytest
 import uvicorn
+from fastapi import FastAPI
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from mcp.types import TextContent
@@ -36,9 +37,13 @@ def anyio_backend() -> str:
 
 
 @pytest.fixture(scope="module")
-def url(engine: Engine, database_url: str) -> Iterator[str]:
+def app(database_url: str) -> FastAPI:
+    return create_app(Settings(database_url=database_url))
+
+
+@pytest.fixture(scope="module")
+def url(engine: Engine, app: FastAPI) -> Iterator[str]:
     """Run the service on a free port. Removes what was saved afterwards."""
-    app = create_app(Settings(database_url=database_url))
     server = uvicorn.Server(uvicorn.Config(app, port=0, log_level="warning"))
     thread = threading.Thread(target=server.run)
     thread.start()
@@ -224,3 +229,12 @@ def test_requests_without_a_valid_mcp_token_are_refused(url: str) -> None:
         response = httpx2.post(f"{url}/mcp", json=ping, headers=headers)
         assert response.status_code == 401
         assert "resource_metadata" not in response.headers["www-authenticate"]
+
+
+async def test_runaway_assistants_are_told_to_wait(
+    connect: Connect, app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with connect() as client:
+        await use(client, "view_cart")
+        monkeypatch.setattr(app.state.rate_limits.customer, "_tries", 0)
+        assert "TOO_MANY_REQUESTS: Too many requests. Try again in" in await refused(client, "view_cart")

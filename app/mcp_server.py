@@ -32,6 +32,8 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session, sessionmaker
     from starlette.applications import Starlette
 
+    from app.rate_limits import RateLimit
+
 INSTRUCTIONS = """\
 Order food from Twiggy for the user this connection belongs to. Prices are in rupees.
 
@@ -99,15 +101,17 @@ def takes_fields_of[Function: Callable[..., Any]](model: type[BaseModel]) -> Cal
 class TwiggyTools:
     """The tools. Their docstrings and argument descriptions are what assistants read."""
 
-    def __init__(self, new_session: sessionmaker[Session], speed: float) -> None:
+    def __init__(self, new_session: sessionmaker[Session], speed: float, limit: RateLimit) -> None:
         """Keep what the tools need.
 
         Args:
             new_session: Creates database sessions.
             speed: How many times faster than real life orders move on.
+            limit: How often one user can call the tools.
         """
         self._new_session = new_session
         self._speed = speed
+        self._limit = limit
 
     @contextmanager
     def _customer(self) -> Iterator[tuple[Session, User]]:
@@ -116,6 +120,7 @@ class TwiggyTools:
         if access is None or access.subject is None:
             raise ToolError("NOT_AUTHENTICATED: Connect with a Twiggy MCP token.")
         try:
+            self._limit.count(access.subject)
             with self._new_session.begin() as session:
                 yield session, session.get_one(User, uuid.UUID(access.subject))
         except AppError as error:
@@ -202,9 +207,9 @@ class TwiggyTools:
             return orders.cancel(session, user, order_id)
 
 
-def create_mcp_server(new_session: sessionmaker[Session], speed: float) -> MCPServer:
+def create_mcp_server(new_session: sessionmaker[Session], speed: float, limit: RateLimit) -> MCPServer:
     """Build the MCP server. The arguments are those of TwiggyTools."""
-    tools = TwiggyTools(new_session, speed)
+    tools = TwiggyTools(new_session, speed, limit)
     return MCPServer(
         "twiggy",
         title="Twiggy",

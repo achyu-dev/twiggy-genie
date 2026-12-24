@@ -47,6 +47,19 @@ Add this to `~/.cursor/mcp.json`. Do not commit a file that contains a token.
 claude mcp add --transport http twiggy http://localhost:8000/mcp --header "Authorization: Bearer YOUR_TOKEN"
 ```
 
+### Codex
+
+This repo's `.codex/config.toml` already points Codex at Twiggy. It reads your token from `TWIGGY_TOKEN`, which must be
+set in the terminal that starts Codex:
+
+```bash
+export TWIGGY_TOKEN=YOUR_TOKEN
+codex --no-daemon
+```
+
+Without `--no-daemon`, Codex may use a background service that started earlier and cannot see the token. `/mcp` then
+shows `twiggy: failed`. Codex also has to trust this folder, and asks the first time.
+
 ## 3. Order something
 
 Try: _"Find me something spicy under ₹300, no peanuts, and order two."_
@@ -67,5 +80,6 @@ Try: _"Find me something spicy under ₹300, no peanuts, and order two."_
 - No order without a confirmation id from `preview_order`. It lasts 10 minutes, works once and only for that exact cart.
 - Diet, allergens and city are checked by the server on every step, whatever the assistant says.
 - Above ₹2,000 or the user's budget, `place_order` also needs the exact total the user agreed to.
+- One user can make 300 requests a minute. After that, tools answer `TOO_MANY_REQUESTS` with how long to wait.
 - Twiggy cannot see your chat, so it relies on the assistant to show you the preview and wait for your yes. Keep your
   assistant's own approval prompt switched on for `place_order`.
