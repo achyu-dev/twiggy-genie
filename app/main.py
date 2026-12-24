@@ -11,10 +11,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from starlette.routing import Route
 
 from app.api import accounts, catalogue, orders
 from app.config import Settings
 from app.errors import AppError
+from app.mcp_server import create_mcp_app, create_mcp_server
 from app.simulator import Simulator
 
 if TYPE_CHECKING:
@@ -63,12 +65,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Connects on first use. The ping replaces connections the database closed while idle, as Neon does.
     new_session = sessionmaker(create_engine(settings.database_url, pool_pre_ping=True))
     simulator = Simulator(new_session, settings.simulator_speed)
+    mcp_server = create_mcp_server(new_session, settings.simulator_speed)
+    mcp_app = create_mcp_app(mcp_server)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        """Run the order simulator for as long as the service runs."""
+        """Run the order simulator and the MCP server for as long as the service runs."""
         task = asyncio.create_task(simulator.run())
-        yield
+        async with mcp_server.session_manager.run():
+            yield
         task.cancel()
         with suppress(asyncio.CancelledError):
             await task
@@ -82,6 +87,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(accounts.router)
     app.include_router(catalogue.router)
     app.include_router(orders.router)
+
+    # A route and not a mount, which would answer /mcp with a redirect to /mcp/ that some clients refuse
+    app.router.routes.append(Route("/mcp", mcp_app))
 
     @app.get("/health", tags=["system"])
     def health() -> Health:
