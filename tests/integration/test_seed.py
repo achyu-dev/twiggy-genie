@@ -1,7 +1,7 @@
 import json
 from decimal import Decimal
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.enums import City, Diet
@@ -10,6 +10,8 @@ from scripts.seed import DATA_DIR, seed
 
 
 def test_seed_loads_every_row_with_its_dataset_id(session: Session) -> None:
+    session.execute(delete(Dish))
+    session.execute(delete(Restaurant))
     assert seed(session.connection()) == {"restaurants": 120, "dishes": 3000}
 
     assert set(session.scalars(select(Restaurant.id))) == {f"R{n:03}" for n in range(1, 121)}

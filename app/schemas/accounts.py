@@ -1,7 +1,6 @@
 """What the account endpoints accept and return."""
 
 import uuid
-from datetime import datetime
 from typing import Annotated, Self
 
 from pydantic import (
@@ -19,6 +18,7 @@ from pydantic.config import JsonDict
 from app.allergens import normalise_allergens
 from app.delivery import CITY_CENTRES, MAX_KM_FROM_CENTRE, Point, distance_km
 from app.enums import Allergen, City, Diet
+from app.schemas.common import UtcTime
 
 type Email = Annotated[EmailStr, AfterValidator(str.lower)]
 type Budget = Annotated[int, Field(gt=0, le=100_000, description="Usual spending limit for an order, in rupees")]
@@ -132,7 +132,7 @@ class TokenInfo(BaseModel):
 
     id: uuid.UUID
     name: str | None
-    created_at: datetime
+    created_at: UtcTime
 
 
 class CreatedToken(TokenInfo):

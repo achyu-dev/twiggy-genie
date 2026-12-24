@@ -3,6 +3,7 @@ from alembic.config import Config
 from sqlalchemy import Connection, Engine, inspect, text
 
 from app.database import Base
+from scripts.seed import seed
 
 
 def test_migrations_create_exactly_the_tables_in_the_code(engine: Engine, alembic_config: Config) -> None:
@@ -37,3 +38,5 @@ def test_migrations_can_be_undone_and_reapplied(engine: Engine, alembic_config: 
 
     command.upgrade(alembic_config, "head")
     assert "orders" in inspect(engine).get_table_names()
+    with engine.begin() as connection:
+        seed(connection)  # for the tests that follow

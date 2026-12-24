@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://twiggy:twiggy@localhost:5432/twiggy"
     # Off only for local testing in Safari, which refuses secure cookies on http://localhost
     cookie_secure: bool = True
+    # How many times faster than real life orders move on, so a delivery can be watched in minutes
+    simulator_speed: float = Field(10, gt=0)
     web_dist: Path = PROJECT_ROOT / "frontend" / "dist"
 
     @field_validator("database_url")

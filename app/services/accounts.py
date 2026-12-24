@@ -10,6 +10,7 @@ from app.enums import TokenKind
 from app.errors import AppError
 from app.models import Profile, Token, User
 from app.security import hash_password, hash_token, new_token, password_matches
+from app.services.carts import void_confirmations
 
 if TYPE_CHECKING:
     import uuid
@@ -61,8 +62,9 @@ def log_in(session: Session, email: str, password: str) -> User:
     return user
 
 
-def update_profile(user: User, profile: ProfileData) -> None:
-    """Replace every field of a user's profile."""
+def update_profile(session: Session, user: User, profile: ProfileData) -> None:
+    """Replace every field of a user's profile. Earlier previews stop working, as they showed the old address."""
+    void_confirmations(session, user)
     for field, value in profile.model_dump().items():
         setattr(user.profile, field, value)
 

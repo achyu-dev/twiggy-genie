@@ -1,4 +1,4 @@
-"""The food rules that nothing may skip: what a user can eat, and which restaurants can serve them.
+"""The rules that nothing may skip: what a user can eat, which restaurants can serve them, and spending.
 
 Labels in the dataset decide. Names and descriptions are never consulted, because restaurants write
 those themselves and some contain instructions meant to trick an assistant.
@@ -14,8 +14,12 @@ if TYPE_CHECKING:
     from app.models import Dish, Restaurant
 
 
+# Above this many rupees, the user must always agree twice
+HIGH_TOTAL = 2000
+
+
 class Problem(NamedTuple):
-    """One reason something cannot be ordered."""
+    """One reason something cannot be ordered, or not without asking the user again."""
 
     code: str
     message: str
@@ -53,3 +57,13 @@ def restaurant_problems(restaurant: Restaurant, city: City) -> list[Problem]:
     if restaurant.city != city:
         problems.append(Problem("OUTSIDE_CITY", f"{restaurant.name} delivers only in {restaurant.city.value}."))
     return problems
+
+
+def spending_warnings(total: int, budget: int | None) -> list[Problem]:
+    """List why the user must be asked a second time before spending this much."""
+    warnings = []
+    if total > HIGH_TOTAL:
+        warnings.append(Problem("HIGH_TOTAL", f"The total of ₹{total:,} is above ₹{HIGH_TOTAL:,}."))
+    if budget is not None and total > budget:
+        warnings.append(Problem("OVER_BUDGET", f"The total of ₹{total:,} is above the user's budget of ₹{budget:,}."))
+    return warnings

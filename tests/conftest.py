@@ -1,4 +1,4 @@
-"""A real, freshly migrated database for the tests that ask for one. Each test's changes are rolled back."""
+"""A real, freshly migrated database holding the dataset. Each test's changes are rolled back."""
 
 import os
 from collections.abc import Callable, Iterator
@@ -13,6 +13,9 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session
 from app.config import PROJECT_ROOT, Settings
 from app.main import create_app
+from scripts.seed import seed
+
+type AsUser = Callable[..., TestClient]
 
 
 @pytest.fixture(scope="session")
@@ -39,6 +42,8 @@ def engine(database_url: str, alembic_config: Config) -> Iterator[Engine]:
         connection.execute(text("DROP SCHEMA public CASCADE"))
         connection.execute(text("CREATE SCHEMA public"))
     command.upgrade(alembic_config, "head")
+    with engine.begin() as connection:
+        seed(connection)
     yield engine
     engine.dispose()
 
@@ -76,3 +81,18 @@ def new_client(connection: Connection) -> Callable[[], TestClient]:
 @pytest.fixture
 def client(new_client: Callable[[], TestClient]) -> TestClient:
     return new_client()
+
+
+@pytest.fixture
+def as_user(new_client: Callable[[], TestClient]) -> AsUser:
+    """Make a client for a fresh test user with the given profile."""
+
+    def make(
+        diet: str = "nonveg", city: str = "Bengaluru", allergens: tuple[str, ...] = (), budget: int | None = None
+    ) -> TestClient:
+        client = new_client()
+        body = {"diet": diet, "city": city, "allergens": allergens, "budget": budget}
+        client.headers["authorization"] = f"Bearer {client.post('/api/eval/token', json=body).json()['token']}"
+        return client
+
+    return make

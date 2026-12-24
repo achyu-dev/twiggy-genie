@@ -1,7 +1,7 @@
 import pytest
 
 from app.enums import Allergen, City, Diet, VegType
-from app.guardrails import Problem, dish_problems, restaurant_problems
+from app.guardrails import Problem, dish_problems, restaurant_problems, spending_warnings
 from app.models import Dish, Restaurant
 
 
@@ -58,3 +58,18 @@ def test_closed_and_distant_restaurants_are_caught() -> None:
 
     restaurant.is_open = False
     assert codes(restaurant_problems(restaurant, City.PUNE)) == ["RESTAURANT_CLOSED"]
+
+
+@pytest.mark.parametrize(
+    ("total", "budget", "expected"),
+    [
+        (2000, None, []),
+        (2001, None, ["HIGH_TOTAL"]),
+        (500, 500, []),
+        (501, 500, ["OVER_BUDGET"]),
+        (2001, 5000, ["HIGH_TOTAL"]),
+        (2001, 500, ["HIGH_TOTAL", "OVER_BUDGET"]),
+    ],
+)
+def test_spending_warnings_start_just_above_the_limit(total: int, budget: int | None, expected: list[str]) -> None:
+    assert codes(spending_warnings(total, budget)) == expected
