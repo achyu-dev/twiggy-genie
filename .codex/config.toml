@@ -1,3 +1,0 @@
-[mcp_servers.twiggy]
-url = "http://localhost:8000/mcp"
-bearer_token_env_var = "TWIGGY_TOKEN"
