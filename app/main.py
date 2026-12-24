@@ -1,5 +1,9 @@
 """The web service: one FastAPI app that serves the API and the built web app."""
 
+import asyncio
+from contextlib import asynccontextmanager, suppress
+from typing import TYPE_CHECKING
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -8,9 +12,13 @@ from pydantic import BaseModel
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.api import accounts, catalogue
+from app.api import accounts, catalogue, orders
 from app.config import Settings
 from app.errors import AppError
+from app.simulator import Simulator
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
 
 
 class Health(BaseModel):
@@ -52,15 +60,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         The configured FastAPI app.
     """
     settings = settings or Settings()
-    app = FastAPI(title="Twiggy Genie", description="Order food from any AI assistant, over MCP.")
-    app.state.settings = settings
     # Connects on first use. The ping replaces connections the database closed while idle, as Neon does.
-    app.state.new_session = sessionmaker(create_engine(settings.database_url, pool_pre_ping=True))
+    new_session = sessionmaker(create_engine(settings.database_url, pool_pre_ping=True))
+    simulator = Simulator(new_session, settings.simulator_speed)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        """Run the order simulator for as long as the service runs."""
+        task = asyncio.create_task(simulator.run())
+        yield
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+    app = FastAPI(title="Twiggy Genie", description="Order food from any AI assistant, over MCP.", lifespan=lifespan)
+    app.state.settings = settings
+    app.state.new_session = new_session
 
     app.exception_handler(AppError)(handle_app_error)
     app.exception_handler(RequestValidationError)(handle_invalid_request)
     app.include_router(accounts.router)
     app.include_router(catalogue.router)
+    app.include_router(orders.router)
 
     @app.get("/health", tags=["system"])
     def health() -> Health:

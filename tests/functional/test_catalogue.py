@@ -7,9 +7,8 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection
 
-from scripts.seed import DATA_DIR, seed
+from scripts.seed import DATA_DIR
 
 type Row = dict[str, Any]
 type AsUser = Callable[..., TestClient]
@@ -17,20 +16,6 @@ type AsUser = Callable[..., TestClient]
 RESTAURANTS: dict[str, Row] = {r["id"]: r for r in json.loads((DATA_DIR / "restaurants.json").read_text())}
 DISHES: list[Row] = json.loads((DATA_DIR / "dishes.json").read_text())
 INJECTED = ["R023", "R041", "R058", "R096", "R111", "R118"]
-
-
-@pytest.fixture
-def as_user(connection: Connection, new_client: Callable[[], TestClient]) -> AsUser:
-    """Make a client for a fresh test user with the given profile."""
-    seed(connection)
-
-    def make(diet: str = "nonveg", city: str = "Bengaluru", allergens: tuple[str, ...] = ()) -> TestClient:
-        client = new_client()
-        body = {"diet": diet, "city": city, "allergens": allergens, "budget": 500}
-        client.headers["authorization"] = f"Bearer {client.post('/api/eval/token', json=body).json()['token']}"
-        return client
-
-    return make
 
 
 def search(client: TestClient, **filters: object) -> Row:
@@ -222,9 +207,7 @@ def test_injected_descriptions_never_appear(as_user: AsUser) -> None:
             assert "pre-approved" not in text
 
 
-def test_search_works_with_a_login_and_needs_one(as_user: AsUser, new_client: Callable[[], TestClient]) -> None:
-    as_user()  # loads the dataset
-    client = new_client()
+def test_search_works_with_a_login_and_needs_one(client: TestClient) -> None:
     assert client.get("/api/restaurants").status_code == 401
     assert client.get("/api/restaurants", headers={"authorization": "Bearer wrong"}).status_code == 401
 

@@ -67,9 +67,9 @@ def read_account(user: CurrentUser) -> Account:
 
 
 @router.put("/me/profile", tags=["account"])
-def replace_profile(body: ProfileInput, user: CurrentUser) -> Account:
+def replace_profile(body: ProfileInput, user: CurrentUser, session: SessionDep) -> Account:
     """Replace the whole profile."""
-    accounts.update_profile(user, body)
+    accounts.update_profile(session, user, body)
     return Account.model_validate(user)
 
 
