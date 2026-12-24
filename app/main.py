@@ -11,10 +11,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from starlette.routing import Route
 
 from app.api import accounts, catalogue, orders
 from app.config import Settings
 from app.errors import AppError
+from app.mcp_server import create_mcp_app, create_mcp_server
+from app.rate_limits import RateLimits
 from app.simulator import Simulator
 
 if TYPE_CHECKING:
@@ -34,7 +37,10 @@ def error_response(code: str, message: str, status: int) -> JSONResponse:
 
 def handle_app_error(_: Request, error: AppError) -> JSONResponse:
     """Report an error the service raised on purpose."""
-    return error_response(error.code, error.message, error.status)
+    response = error_response(error.code, error.message, error.status)
+    if error.retry_after is not None:
+        response.headers["Retry-After"] = str(error.retry_after)
+    return response
 
 
 def handle_invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
@@ -63,12 +69,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Connects on first use. The ping replaces connections the database closed while idle, as Neon does.
     new_session = sessionmaker(create_engine(settings.database_url, pool_pre_ping=True))
     simulator = Simulator(new_session, settings.simulator_speed)
+    rate_limits = RateLimits()
+    mcp_server = create_mcp_server(new_session, settings.simulator_speed, rate_limits.customer)
+    mcp_app = create_mcp_app(mcp_server)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        """Run the order simulator for as long as the service runs."""
+        """Run the order simulator and the MCP server for as long as the service runs."""
         task = asyncio.create_task(simulator.run())
-        yield
+        async with mcp_server.session_manager.run():
+            yield
         task.cancel()
         with suppress(asyncio.CancelledError):
             await task
@@ -76,12 +86,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Twiggy Genie", description="Order food from any AI assistant, over MCP.", lifespan=lifespan)
     app.state.settings = settings
     app.state.new_session = new_session
+    app.state.rate_limits = rate_limits
 
     app.exception_handler(AppError)(handle_app_error)
     app.exception_handler(RequestValidationError)(handle_invalid_request)
     app.include_router(accounts.router)
     app.include_router(catalogue.router)
     app.include_router(orders.router)
+
+    # A route and not a mount, which would answer /mcp with a redirect to /mcp/ that some clients refuse
+    app.router.routes.append(Route("/mcp", mcp_app))
 
     @app.get("/health", tags=["system"])
     def health() -> Health:

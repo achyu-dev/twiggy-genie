@@ -1,4 +1,4 @@
-"""What the endpoints share: a database session and the logged-in user."""
+"""What the endpoints share: a database session, the logged-in user and the rate limits."""
 
 from collections.abc import Iterator
 from typing import Annotated
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.enums import TokenKind
 from app.models import User
+from app.rate_limits import RateLimits
 from app.services import accounts
 
 SESSION_COOKIE = "twiggy_session"
@@ -25,6 +26,23 @@ SessionDep = Annotated[Session, Depends(get_session, scope="function")]
 SessionCookie = Annotated[str | None, Cookie(alias=SESSION_COOKIE, include_in_schema=False)]
 
 
+def get_rate_limits(request: Request) -> RateLimits:
+    """Give the endpoint the counts that all requests share."""
+    limits: RateLimits = request.app.state.rate_limits
+    return limits
+
+
+RateLimitsDep = Annotated[RateLimits, Depends(get_rate_limits)]
+
+
+def get_address(request: Request) -> str:
+    """Tell visitors apart by their IP address."""
+    return request.client.host if request.client else "unknown"
+
+
+Address = Annotated[str, Depends(get_address)]
+
+
 def get_current_user(session: SessionDep, cookie: SessionCookie = None) -> User:
     """Identify the logged-in user from their session cookie."""
     return accounts.authenticate(session, cookie, TokenKind.SESSION)
@@ -38,6 +56,7 @@ mcp_token = HTTPBearer(auto_error=False, description="An MCP token. Not needed w
 
 def get_customer(
     session: SessionDep,
+    limits: RateLimitsDep,
     bearer: Annotated[HTTPAuthorizationCredentials | None, Depends(mcp_token)],
     cookie: SessionCookie = None,
 ) -> User:
@@ -46,8 +65,11 @@ def get_customer(
     Only for endpoints that do what the MCP tools do. Account settings need a login: see CurrentUser.
     """
     if bearer:
-        return accounts.authenticate(session, bearer.credentials, TokenKind.MCP)
-    return accounts.authenticate(session, cookie, TokenKind.SESSION)
+        user = accounts.authenticate(session, bearer.credentials, TokenKind.MCP)
+    else:
+        user = accounts.authenticate(session, cookie, TokenKind.SESSION)
+    limits.customer.count(str(user.id))
+    return user
 
 
 Customer = Annotated[User, Depends(get_customer, scope="function")]

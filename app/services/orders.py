@@ -193,6 +193,20 @@ def get_order(session: Session, user: User, order_id: uuid.UUID) -> OrderInfo:
     return describe_order(session, own_order(session, user, order_id))
 
 
+def latest_order(session: Session, user: User) -> OrderInfo:
+    """Show the user's most recent order.
+
+    Raises:
+        AppError: ORDER_NOT_FOUND if they have never ordered.
+    """
+    order = session.scalar(
+        select(Order).where(Order.user_id == user.id).order_by(Order.placed_at.desc(), Order.id).limit(1)
+    )
+    if order is None:
+        raise AppError("ORDER_NOT_FOUND", "You have not placed any orders.", 404)
+    return describe_order(session, order)
+
+
 def cancel(session: Session, user: User, order_id: uuid.UUID) -> OrderInfo:
     """Cancel an order that the kitchen has not started.
 
