@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.api import accounts
+from app.api import accounts, catalogue
 from app.config import Settings
 from app.errors import AppError
 
@@ -33,6 +33,10 @@ def handle_invalid_request(_: Request, error: RequestValidationError) -> JSONRes
     """Say which fields are wrong. FastAPI's own version repeats the input, which may include a password."""
     problems = []
     for problem in error.errors():
+        if problem["type"] == "json_invalid":
+            reason, position = problem["ctx"]["error"], problem["loc"][-1]
+            message = f"The request is not valid JSON, near character {position}: {reason}. Look for an extra comma."
+            return error_response("INVALID_JSON", message, 422)
         field = ".".join(str(part) for part in problem["loc"][1:]) or "request"
         problems.append(f"{field}: {problem['msg'].removeprefix('Value error, ')}")
     return error_response("INVALID_REQUEST", "; ".join(problems), 422)
@@ -56,6 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.exception_handler(AppError)(handle_app_error)
     app.exception_handler(RequestValidationError)(handle_invalid_request)
     app.include_router(accounts.router)
+    app.include_router(catalogue.router)
 
     @app.get("/health", tags=["system"])
     def health() -> Health:

@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Cookie, Depends, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.enums import TokenKind
@@ -30,3 +31,23 @@ def get_current_user(session: SessionDep, cookie: SessionCookie = None) -> User:
 
 
 CurrentUser = Annotated[User, Depends(get_current_user, scope="function")]
+
+
+mcp_token = HTTPBearer(auto_error=False, description="An MCP token. Not needed when you are logged in.")
+
+
+def get_customer(
+    session: SessionDep,
+    bearer: Annotated[HTTPAuthorizationCredentials | None, Depends(mcp_token)],
+    cookie: SessionCookie = None,
+) -> User:
+    """Identify the user from an MCP token or a login.
+
+    Only for endpoints that do what the MCP tools do. Account settings need a login: see CurrentUser.
+    """
+    if bearer:
+        return accounts.authenticate(session, bearer.credentials, TokenKind.MCP)
+    return accounts.authenticate(session, cookie, TokenKind.SESSION)
+
+
+Customer = Annotated[User, Depends(get_customer, scope="function")]

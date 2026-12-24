@@ -7,14 +7,14 @@ from fastapi import APIRouter, Request, Response
 from app.api.deps import SESSION_COOKIE, CurrentUser, SessionCookie, SessionDep
 from app.enums import TokenKind
 from app.models import User
-from app.schemas import (
+from app.schemas.accounts import (
     Account,
     CreatedToken,
     EvalToken,
     FoodRules,
     LogIn,
     NewToken,
-    ProfileData,
+    ProfileInput,
     SignUp,
     TokenInfo,
 )
@@ -67,7 +67,7 @@ def read_account(user: CurrentUser) -> Account:
 
 
 @router.put("/me/profile", tags=["account"])
-def replace_profile(body: ProfileData, user: CurrentUser) -> Account:
+def replace_profile(body: ProfileInput, user: CurrentUser) -> Account:
     """Replace the whole profile."""
     accounts.update_profile(user, body)
     return Account.model_validate(user)
