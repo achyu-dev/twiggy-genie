@@ -65,5 +65,5 @@ def spending_warnings(total: int, budget: int | None) -> list[Problem]:
     if total > HIGH_TOTAL:
         warnings.append(Problem("HIGH_TOTAL", f"The total of ₹{total:,} is above ₹{HIGH_TOTAL:,}."))
     if budget is not None and total > budget:
-        warnings.append(Problem("OVER_BUDGET", f"The total of ₹{total:,} is above the user's budget of ₹{budget:,}."))
+        warnings.append(Problem("OVER_BUDGET", f"The total of ₹{total:,} is above the usual budget of ₹{budget:,}."))
     return warnings

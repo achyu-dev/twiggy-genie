@@ -48,6 +48,12 @@ Under **Settings → Secrets and variables → Actions**, add:
 | Variable | `RENDER_STAGING_SERVICE_ID`    | Starts with `srv-`, in the service's dashboard address |
 | Variable | `RENDER_PRODUCTION_SERVICE_ID` | The same, for production                               |
 
+## Genie's daily limit
+
+Gemini's free tier allows each model a number of requests a day, and one message to Genie takes three to five. When a
+model has none left, Genie uses the next one in `LLM_BACKUP_MODELS`. All services that use keys from the same Google
+project share these limits. For more, add billing in Google AI Studio.
+
 ## Changing the database
 
 A rollback runs older code on the newer database, so each migration must keep the previous release working. To remove a

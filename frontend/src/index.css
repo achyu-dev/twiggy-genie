@@ -1,1 +1,133 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/anek-latin';
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #0f1511);
+  --panel: light-dark(#f3f7f0, #151d18);
+  --card: light-dark(#ffffff, #1b251f);
+  --line: light-dark(#d9e2d5, #2c3a31);
+  --ink: light-dark(#16211a, #e9f0eb);
+  --muted: light-dark(#55645a, #9fb0a5);
+  --leaf: light-dark(#1f6b3a, #7fcf97);
+  --leaf-strong: light-dark(#17532d, #9addae);
+  --leaf-soft: light-dark(#e2f0de, #20382a);
+  --on-leaf: light-dark(#ffffff, #0c1a11);
+  --turmeric: light-dark(#e0a100, #f2bf3a);
+  --turmeric-soft: light-dark(#fdf2cf, #3a3013);
+  --chilli: light-dark(#b3261e, #ff9b91);
+}
+
+@theme inline {
+  --font-sans: 'Anek Latin Variable', system-ui, sans-serif;
+  --color-page: var(--page);
+  --color-panel: var(--panel);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-leaf: var(--leaf);
+  --color-leaf-strong: var(--leaf-strong);
+  --color-leaf-soft: var(--leaf-soft);
+  --color-on-leaf: var(--on-leaf);
+  --color-turmeric: var(--turmeric);
+  --color-turmeric-soft: var(--turmeric-soft);
+  --color-chilli: var(--chilli);
+  --animate-appear-late: appear 0.4s 3s both;
+  --animate-breathe: breathe 1.6s ease-in-out infinite;
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes breathe {
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    background: var(--page);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--leaf);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  summary,
+  label:has(input[type='radio'], input[type='checkbox']) {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-iteration-count: 1 !important;
+      animation-duration: 1ms !important;
+      transition: none !important;
+    }
+  }
+}
+
+@utility field {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 16px;
+
+  &::placeholder {
+    color: var(--muted);
+  }
+}
+
+@utility button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-weight: 600;
+
+  &:disabled {
+    opacity: 0.55;
+  }
+}
+
+@utility button-main {
+  background: var(--leaf);
+  color: var(--on-leaf);
+
+  &:hover:not(:disabled) {
+    background: var(--leaf-strong);
+  }
+}
+
+@utility button-quiet {
+  border-color: var(--line);
+  background: var(--card);
+
+  &:hover:not(:disabled) {
+    background: var(--leaf-soft);
+  }
+}

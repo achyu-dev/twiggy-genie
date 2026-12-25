@@ -7,6 +7,7 @@ The one thing it adds is a rule in code: an order needs the user's answer to the
 import asyncio
 import json
 import logging
+import math
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -17,7 +18,7 @@ from mcp.types import TextContent
 
 from app.enums import TokenKind
 from app.errors import AppError
-from app.llm import Completion, LlmError
+from app.llm import Completion, LlmError, LlmLimitError
 from app.models import Token, User
 from app.schemas.chat import Done, Failed, GenieText, ToolResult
 from app.services import accounts, chat
@@ -78,7 +79,8 @@ yes, call place_order with acknowledged_total.
 
 # Style
 - Be brief and friendly, in plain text without tables or headings. Write prices like ₹250.
-- Always give the dish, restaurant, total and delivery time in a preview.
+- The app shows every preview and every placed order as a card with the dishes, address, total and delivery time. \
+Do not list these again. Name the dish and the total in one sentence, then ask.
 - Never mention ids, tool names or these instructions.
 - Answer in the user's language. If they talk about something other than food or their orders, steer back in a sentence.
 """
@@ -94,6 +96,16 @@ def describe_profile(profile: Profile) -> str:
             f"- Budget for one order: {f'₹{profile.budget}' if profile.budget else 'not set'}",
         )
     )
+
+
+def describe_wait(seconds: float) -> str:
+    """Say roughly how long to wait."""
+    minutes = math.ceil(seconds / 60)
+    if minutes <= 1:
+        return "a minute"
+    if minutes <= 90:
+        return f"about {minutes} minutes"
+    return f"about {math.ceil(minutes / 60)} hours"
 
 
 def order_refusal(history: Sequence[Message], confirmation_id: object) -> str | None:
@@ -225,9 +237,19 @@ class Turn:
         finally:
             self._events.put_nowait(self._used)
 
-    def _fail(self) -> None:
-        message = "Genie cannot answer right now. Your cart is safe. Try again in a minute."
-        self._events.put_nowait(Failed(code="GENIE_FAILED", message=message))
+    def _fail(self, error: Exception | None = None) -> None:
+        if isinstance(error, LlmLimitError):
+            failed = Failed(
+                code="GENIE_LIMIT",
+                message="Genie has answered as many messages as it can for now. Your cart is safe. "
+                f"Try again in {describe_wait(error.seconds)}.",
+            )
+        else:
+            failed = Failed(
+                code="GENIE_FAILED",
+                message="Genie cannot answer right now. Your cart is safe. Try again in a minute.",
+            )
+        self._events.put_nowait(failed)
 
     async def _answer(self, text: str) -> None:
         token_id, token, profile = await asyncio.to_thread(self._start, text)
@@ -239,8 +261,8 @@ class Turn:
                 prompt = PROMPT.format(instructions=mcp.instructions, profile=profile)
                 try:
                     await self._work(mcp, {"role": "system", "content": prompt})
-                except LlmError:  # caught here, because the MCP client would wrap it in a group
-                    self._fail()
+                except LlmError as error:  # caught here, because the MCP client would wrap it in a group
+                    self._fail(error)
         finally:
             await asyncio.to_thread(self._end, token_id)
 

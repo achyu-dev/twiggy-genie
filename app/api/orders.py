@@ -3,12 +3,18 @@
 import uuid
 
 from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
+from pydantic import TypeAdapter
 
 from app.api.deps import Customer, SessionDep
+from app.api.streaming import STREAM, stream
+from app.order_feed import OrderFeed
 from app.schemas.orders import CartInfo, OrderInfo, PlaceOrder, Preview, SetQuantity
 from app.services import carts, orders
 
 router = APIRouter(prefix="/api")
+
+ORDER_LIST = TypeAdapter(list[OrderInfo])
 
 
 @router.get("/cart", tags=["cart"])
@@ -51,6 +57,15 @@ def place_order(body: PlaceOrder, request: Request, customer: Customer, session:
 def list_orders(customer: Customer, session: SessionDep) -> list[OrderInfo]:
     """List your latest orders, newest first."""
     return orders.list_orders(session, customer)
+
+
+# Before /orders/{order_id}, which would read "live" as an id
+@router.get("/orders/live", tags=["orders"], response_class=StreamingResponse, responses=STREAM)
+async def watch_orders(request: Request, customer: Customer) -> StreamingResponse:
+    """Stream your latest orders: now, and again whenever one of them changes."""
+    feed: OrderFeed = request.app.state.order_feed
+    updates = feed.watch(customer.id)
+    return stream(None if orders is None else ORDER_LIST.dump_json(orders).decode() async for orders in updates)
 
 
 @router.get("/orders/{order_id}", tags=["orders"])

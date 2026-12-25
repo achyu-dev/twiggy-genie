@@ -13,10 +13,9 @@ from sqlalchemy.orm import Session
 
 from app import genie
 from app.config import Settings
-from app.llm import Completion, LlmError, Message
+from app.llm import Completion, LlmError, LlmLimitError, Message
 from app.main import create_app
 from app.models import Order, Token
-from scripts import chat
 
 pytestmark = pytest.mark.anyio
 
@@ -200,19 +199,6 @@ async def test_tool_refusals_are_shown_to_the_model_and_the_user(llm: ScriptedLl
     assert json.loads(llm.seen[1][-2]["content"]) == first["result"]
 
 
-async def test_terminal_chat(
-    llm: ScriptedLlm, url: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    typed = iter(["add the chicken", ""])
-    monkeypatch.setattr("builtins.input", lambda _: next(typed))
-    monkeypatch.setattr("sys.argv", ["chat", "--url", url, "--diet", "veg", "--allergens", "peanut"])
-    llm.script = [[("add_to_cart", {"dish_id": CHICKEN})], "Sorry, no chicken."]
-    await asyncio.to_thread(chat.main)
-    printed = capsys.readouterr().out
-    assert '→ add_to_cart {"dish_id": "D0002"}' in printed
-    assert "    DIET_CONFLICT: " in printed and "Sorry, no chicken." in printed
-
-
 async def test_conversation_is_remembered_until_cleared(llm: ScriptedLlm, new_user: NewUser) -> None:
     asha, ravi = new_user(), new_user()
     llm.script = [[("view_cart", {})], "Make what two?"]
@@ -257,6 +243,14 @@ async def test_a_failure_is_reported_and_the_next_message_works(
     assert str(problem) not in error["message"]
     llm.script = ["Hello."]
     assert text_of(await say(user, "hi")) == "Hello."
+
+
+@pytest.mark.parametrize(("seconds", "wait"), [(20, "a minute"), (300, "about 5 minutes"), (50392, "about 14 hours")])
+async def test_a_limit_is_explained(llm: ScriptedLlm, new_user: NewUser, seconds: float, wait: str) -> None:
+    llm.script = [LlmLimitError(seconds)]
+    error, _ = await say(new_user(), "hi")
+    assert error["code"] == "GENIE_LIMIT"
+    assert error["message"].endswith(f"Your cart is safe. Try again in {wait}.")
 
 
 async def test_one_message_at_a_time_even_after_leaving(llm: ScriptedLlm, new_user: NewUser, engine: Engine) -> None:

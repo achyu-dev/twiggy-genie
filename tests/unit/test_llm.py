@@ -8,7 +8,7 @@ import httpx2
 import pytest
 
 from app import llm
-from app.llm import ChatCompletionsLlm, Completion, LlmError
+from app.llm import ChatCompletionsLlm, Completion, LlmError, LlmLimitError
 
 pytestmark = pytest.mark.anyio
 
@@ -31,11 +31,14 @@ def calls(*pieces: dict[str, Any]) -> dict[str, Any]:
     return {"choices": [{"delta": {"tool_calls": list(pieces)}}]}
 
 
-async def ask(answer: Answer) -> list[str | Completion]:
+def new_llm(answer: Answer, *models: str) -> ChatCompletionsLlm:
     http = httpx2.AsyncClient(base_url="https://llm.test/v1/", transport=httpx2.MockTransport(answer))
-    async with http:
-        model = ChatCompletionsLlm(http, "a-model", "medium")
-        return [part async for part in model.stream([{"role": "user", "content": "hi"}], [])]
+    return ChatCompletionsLlm(http, models, "medium")
+
+
+async def ask(answer: Answer, model: ChatCompletionsLlm | None = None) -> list[str | Completion]:
+    model = model or new_llm(answer, "a-model")
+    return [part async for part in model.stream([{"role": "user", "content": "hi"}], [])]
 
 
 async def test_text_is_passed_on_in_pieces() -> None:
@@ -87,7 +90,7 @@ BAD_ARGUMENTS = calls({"index": 0, "id": "a", "function": {"name": "view_cart", 
 
 
 @pytest.mark.parametrize(
-    "bad", [httpx2.Response(429, text="quota"), sse("[DONE]"), sse("{not json"), sse(BAD_ARGUMENTS)]
+    "bad", [httpx2.Response(503, text="busy"), sse("[DONE]"), sse("{not json"), sse(BAD_ARGUMENTS)]
 )
 async def test_bad_answers_are_retried(bad: httpx2.Response) -> None:
     answers = [bad, sse(HELLO)]
@@ -101,7 +104,7 @@ async def test_gives_up_after_three_tries() -> None:
         tries.append(request)
         raise httpx2.ConnectError("no network")
 
-    with pytest.raises(LlmError, match="ConnectError"):
+    with pytest.raises(LlmError, match="Every model failed"):
         await ask(answer)
     assert len(tries) == 3
 
@@ -110,3 +113,42 @@ async def test_text_already_shown_is_never_repeated() -> None:
     answers = [sse(HELLO, "{broken")]
     with pytest.raises(LlmError):
         await ask(lambda _: answers.pop(0))
+
+
+def model_of(request: httpx2.Request) -> str:
+    model: str = json.loads(request.content)["model"]
+    return model
+
+
+async def test_a_backup_answers_and_a_used_up_model_is_left_alone() -> None:
+    asked = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        asked.append(model_of(request))
+        if asked[-1] == "best":
+            return httpx2.Response(429, text='[{"error": {"details": [{"retryDelay": "50392s"}]}}]')
+        return httpx2.Response(503) if asked[-1] == "busy" else sse(HELLO)
+
+    model = new_llm(answer, "best", "busy", "spare")
+    for _ in range(2):
+        assert (await ask(answer, model))[0] == "Hello"
+    assert asked == ["best", "busy", "spare", "busy", "spare"]
+
+
+@pytest.mark.parametrize(
+    ("refusal", "seconds"),
+    [
+        (httpx2.Response(429, text='{"retryDelay": "50392.5s"}'), 50392),
+        (httpx2.Response(429, headers={"Retry-After": "120"}), 120),
+        (httpx2.Response(429, text="slow down"), 60),
+    ],
+)
+async def test_says_how_long_the_limit_lasts(refusal: httpx2.Response, seconds: int) -> None:
+    with pytest.raises(LlmLimitError) as limit:
+        await ask(lambda _: refusal)
+    assert limit.value.seconds == pytest.approx(seconds, abs=1)
+
+
+async def test_waits_for_a_short_limit() -> None:
+    answers = [httpx2.Response(429, headers={"Retry-After": "0.1"}), sse(HELLO)]
+    assert (await ask(lambda _: answers.pop(0)))[0] == "Hello"

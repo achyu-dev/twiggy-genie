@@ -3,6 +3,8 @@
 import asyncio
 import json
 import logging
+import re
+import time
 import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
@@ -17,10 +19,20 @@ type Message = dict[str, Any]
 logger = logging.getLogger(__name__)
 
 RETRY_DELAYS = (1.0, 4.0)  # seconds
+LONGEST_PAUSE = 20  # seconds to wait for a limit to pass, while the user watches
 
 
 class LlmError(Exception):
     """The model could not give a usable answer."""
+
+
+class LlmLimitError(LlmError):
+    """The provider allows no more requests for now."""
+
+    def __init__(self, seconds: float) -> None:
+        """Remember how many seconds to wait before asking again."""
+        super().__init__(f"No more requests allowed for {seconds:.0f} seconds.")
+        self.seconds = seconds
 
 
 @dataclass(frozen=True)
@@ -101,43 +113,66 @@ class AnswerBuilder:
         return Completion(message, self._usage.get("prompt_tokens") or 0, self._usage.get("completion_tokens") or 0)
 
 
-class ChatCompletionsLlm:
-    """A model behind an OpenAI-compatible /chat/completions endpoint."""
+def seconds_to_wait(response: httpx2.Response) -> float:
+    """Read how long a refusal for too many requests lasts. Gemini says so in the body, and others in a header."""
+    in_body = re.search(r'"retryDelay":\s*"([\d.]+)s"', response.text)
+    said = in_body[1] if in_body else response.headers.get("retry-after", "")
+    try:
+        return float(said)
+    except ValueError:
+        return 60
 
-    def __init__(self, http: httpx2.AsyncClient, model: str, reasoning_effort: str) -> None:
-        """Set up the model.
+
+class ChatCompletionsLlm:
+    """Models behind an OpenAI-compatible /chat/completions endpoint. If one cannot answer, the next one does."""
+
+    def __init__(self, http: httpx2.AsyncClient, models: Sequence[str], reasoning_effort: str) -> None:
+        """Set up the models.
 
         Args:
             http: Client with the provider's address and the API key.
-            model: The provider's name for the model.
-            reasoning_effort: How much the model thinks before it answers. More is slower.
+            models: The provider's names for the models, in the order to try them.
+            reasoning_effort: How much a model thinks before it answers. More is slower.
         """
         self._http = http
-        self._model = model
+        self._usable_from = dict.fromkeys(models, 0.0)
         self._reasoning_effort = reasoning_effort
 
     async def stream(self, messages: Sequence[Message], tools: Sequence[Message]) -> AsyncIterator[str | Completion]:
         """Answer a conversation. A failure is retried, unless part of the answer was already passed on.
 
         Raises:
-            LlmError: The model could not be reached, or did not give a usable answer.
+            LlmLimitError: Every model has reached a limit that lasts too long to wait for.
+            LlmError: No model could be reached, or gave a usable answer.
         """
         for delay in (*RETRY_DELAYS, None):
-            started = False
-            try:
-                async for part in self._attempt(messages, tools):
-                    started = True
-                    yield part
-                return
-            except LlmError as error:
-                logger.warning("LLM request failed: %s", error)
-                if started or delay is None:
-                    raise
-            await asyncio.sleep(delay)
+            for model, usable_from in self._usable_from.items():
+                if usable_from > time.monotonic():
+                    continue  # asking anyway would count towards the limit
+                started = False
+                try:
+                    async for part in self._attempt(model, messages, tools):
+                        started = True
+                        yield part
+                    return
+                except LlmError as error:
+                    logger.warning("%s failed: %s", model, error)
+                    if started:
+                        raise
+                    if isinstance(error, LlmLimitError):
+                        self._usable_from[model] = time.monotonic() + error.seconds
+            limited_for = min(self._usable_from.values()) - time.monotonic()
+            if limited_for > LONGEST_PAUSE or (delay is None and limited_for > 0):
+                raise LlmLimitError(limited_for)
+            if delay is None:
+                raise LlmError("Every model failed.")
+            await asyncio.sleep(max(delay, limited_for))
 
-    async def _attempt(self, messages: Sequence[Message], tools: Sequence[Message]) -> AsyncIterator[str | Completion]:
+    async def _attempt(
+        self, model: str, messages: Sequence[Message], tools: Sequence[Message]
+    ) -> AsyncIterator[str | Completion]:
         body = {
-            "model": self._model,
+            "model": model,
             "messages": messages,
             "tools": tools,
             "reasoning_effort": self._reasoning_effort,
@@ -148,8 +183,10 @@ class ChatCompletionsLlm:
         try:
             async with self._http.stream("POST", "chat/completions", json=body) as response:
                 if response.status_code != 200:
-                    problem = (await response.aread()).decode(errors="replace")
-                    raise LlmError(f"status {response.status_code}: {problem[:500]}")
+                    await response.aread()
+                    if response.status_code == 429:
+                        raise LlmLimitError(seconds_to_wait(response))
+                    raise LlmError(f"status {response.status_code}: {response.text[:500]}")
                 async for line in response.aiter_lines():
                     data = line.removeprefix("data:").strip()
                     if line.startswith("data:") and data != "[DONE]" and (text := answer.add(json.loads(data))):

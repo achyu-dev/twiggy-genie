@@ -1,27 +1,340 @@
-import { render, screen } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, test, vi } from 'vitest';
 
 import { App } from './App';
+import type { Account, Cart, ChatEvent, Order, OrderStatus, Preview } from './lib/types';
 
-afterEach(() => {
-  vi.unstubAllGlobals();
+const ACCOUNT: Account = {
+  id: 'u1',
+  email: 'asha@example.com',
+  profile: {
+    diet: 'veg',
+    allergens: ['peanut'],
+    city: 'Pune',
+    budget: 500,
+    address: null,
+    lat: 18.5,
+    lng: 73.8,
+  },
+};
+const ITEMS = [{ dish_id: 'D1', name: 'Idli Sambar', price: 286, quantity: 1, line_total: 286 }];
+const EMPTY: Cart = {
+  restaurant_name: null,
+  items: [],
+  total: 0,
+  eta_minutes: null,
+  can_order: false,
+  problems: [],
+};
+const FULL: Cart = {
+  ...EMPTY,
+  restaurant_name: 'Chaat Hub 1',
+  items: ITEMS,
+  total: 286,
+  eta_minutes: 40,
+  can_order: true,
+};
+const PREVIEW: Preview = {
+  confirmation_id: 'c1',
+  expires_at: '2999-01-01T00:00:00Z',
+  restaurant_name: 'Chaat Hub 1',
+  items: ITEMS,
+  total: 286,
+  address: 'Pune city centre',
+  eta_minutes: 40,
+  warnings: [],
+};
+const order = (status: OrderStatus): Order => ({
+  ...PREVIEW,
+  id: 'o1',
+  status,
+  placed_at: '2026-12-25T06:00:00Z',
+  can_cancel: status === 'PLACED',
 });
 
-test('shows that the service is online', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"status":"ok"}')));
-  render(<App />);
-  expect(screen.getByRole('heading', { name: 'Twiggy Genie' })).toBeInTheDocument();
-  expect(await screen.findByText('Service is online')).toBeInTheDocument();
+const PREVIEWED: ChatEvent[] = [
+  { type: 'tool_call', id: 't1', name: 'preview_order', arguments: {} },
+  { type: 'tool_result', id: 't1', ok: true, result: { ...PREVIEW } },
+  { type: 'text', text: 'Shall I ' },
+  { type: 'text', text: 'order it?' },
+];
+
+type Answer = Response | (() => Response | Promise<Response>);
+
+const json =
+  (body: unknown, status = 200) =>
+  () =>
+    Response.json(body, { status });
+const refusal = (status: number, code: string, message: string) =>
+  json({ error: { code, message } }, status);
+const events = (...list: ChatEvent[]) =>
+  [...list, { type: 'done' }].map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
+const stream =
+  (...list: ChatEvent[]) =>
+  () =>
+    new Response(events(...list));
+
+/** What the pretend server answers, by method and path. */
+let answers: Record<string, Answer>;
+/** What it was sent. */
+let sent: { to: string; body: unknown }[];
+
+class FakeEventSource {
+  static open: FakeEventSource[] = [];
+  onmessage?: (message: { data: string }) => void;
+  constructor(readonly url: string) {
+    FakeEventSource.open.push(this);
+  }
+  close() {
+    FakeEventSource.open = FakeEventSource.open.filter((each) => each !== this);
+  }
+}
+
+beforeEach(() => {
+  answers = {
+    'GET /api/me': json(ACCOUNT),
+    'GET /api/chat': json([]),
+    'GET /api/cart': json(EMPTY),
+    'GET /api/orders': json([]),
+  };
+  sent = [];
+  FakeEventSource.open = [];
+  vi.stubGlobal('EventSource', FakeEventSource);
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    const to = `${init.method ?? 'GET'} ${path}`;
+    sent.push({ to, body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined });
+    const answer = answers[to];
+    if (!answer) throw new Error(`Unexpected request: ${to}`);
+    return typeof answer === 'function' ? answer() : answer;
+  });
 });
 
-test('shows that the service is offline when it cannot be reached', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+const bodies = (to: string) => sent.filter((each) => each.to === to).map((each) => each.body);
+
+async function openHome() {
+  const user = userEvent.setup();
   render(<App />);
-  expect(await screen.findByText('Service is offline')).toBeInTheDocument();
+  const message = await screen.findByLabelText('Message to Genie');
+  await waitFor(() => {
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+  });
+  return { user, message };
+}
+
+test('signs up with a full profile', async () => {
+  answers['GET /api/me'] = refusal(401, 'NOT_AUTHENTICATED', 'Log in first.');
+  answers['POST /api/auth/signup'] = () => {
+    answers['GET /api/me'] = json(ACCOUNT);
+    return Response.json(ACCOUNT, { status: 201 });
+  };
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Create an account' }));
+  await user.type(screen.getByLabelText('Email'), 'asha@example.com');
+  await user.type(screen.getByLabelText(/Password/), 'a good password');
+  await user.click(screen.getByLabelText('Jain'));
+  await user.click(screen.getByLabelText('Peanut'));
+  await user.click(screen.getByLabelText('Tree nuts'));
+  await user.selectOptions(screen.getByLabelText('City'), 'Pune');
+  await user.type(screen.getByLabelText(/budget/), '500');
+  await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+  expect(await screen.findByText('What are you hungry for?')).toBeInTheDocument();
+  expect(bodies('POST /api/auth/signup')).toEqual([
+    {
+      email: 'asha@example.com',
+      password: 'a good password',
+      profile: {
+        diet: 'jain',
+        allergens: ['peanut', 'tree_nut'],
+        city: 'Pune',
+        budget: 500,
+        address: null,
+        lat: null,
+        lng: null,
+      },
+    },
+  ]);
 });
 
-test('shows that the service is offline when it returns an error', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 503 })));
+test('explains a failed login', async () => {
+  answers['GET /api/me'] = refusal(401, 'NOT_AUTHENTICATED', 'Log in first.');
+  answers['POST /api/auth/login'] = refusal(
+    401,
+    'INVALID_LOGIN',
+    'The email or password is wrong.',
+  );
+  const user = userEvent.setup();
   render(<App />);
-  expect(await screen.findByText('Service is offline')).toBeInTheDocument();
+  await user.type(await screen.findByLabelText('Email'), 'asha@example.com');
+  await user.type(screen.getByLabelText('Password'), 'wrong');
+  await user.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('The email or password is wrong.');
+});
+
+test('explains a login that the browser does not keep', async () => {
+  answers['GET /api/me'] = refusal(401, 'NOT_AUTHENTICATED', 'Log in first.');
+  answers['POST /api/auth/login'] = json(ACCOUNT);
+  const user = userEvent.setup();
+  render(<App />);
+  await user.type(await screen.findByLabelText('Email'), 'asha@example.com');
+  await user.type(screen.getByLabelText('Password'), 'a good password');
+  await user.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Your browser did not keep the login');
+});
+
+test('keeps trying while the server is starting', async () => {
+  vi.useFakeTimers();
+  try {
+    answers['GET /api/me'] = () => new Response('<html>Bad gateway</html>', { status: 502 });
+    render(<App />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByRole('status')).toHaveTextContent('Trying again');
+    answers['GET /api/me'] = json(ACCOUNT);
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(screen.getByText('What are you hungry for?')).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('previews, orders with one button and follows the order', async () => {
+  const { user, message } = await openHome();
+  answers['POST /api/chat'] = stream(...PREVIEWED);
+  answers['GET /api/cart'] = json(FULL);
+  await user.type(message, 'an idli{Enter}');
+
+  const preview = await screen.findByRole('article', { name: 'Order preview' });
+  expect(preview).toHaveTextContent('1 × Idli Sambar₹286');
+  expect(screen.getByText('Shall I order it?')).toBeInTheDocument(); // the pieces are joined
+  expect(message).toHaveValue('');
+
+  answers['POST /api/chat'] = stream(
+    { type: 'tool_call', id: 't2', name: 'place_order', arguments: { confirmation_id: 'c1' } },
+    { type: 'tool_result', id: 't2', ok: true, result: { ...order('PLACED') } },
+    { type: 'text', text: 'Placed.' },
+  );
+  answers['GET /api/cart'] = json(EMPTY);
+  answers['GET /api/orders'] = json([order('PLACED')]);
+  await user.click(await screen.findByRole('button', { name: 'Yes, order for ₹286' }));
+  expect(bodies('POST /api/chat')).toEqual([
+    { text: 'an idli' },
+    { text: 'Yes, place the order for ₹286' },
+  ]);
+
+  const placed = await screen.findByRole('article', { name: 'Your order' });
+  expect(placed).toHaveTextContent('Waiting for the restaurant');
+  await waitFor(() => {
+    expect(FakeEventSource.open.map((live) => live.url)).toEqual(['/api/orders/live']);
+  });
+  expect(screen.queryByRole('button', { name: /Yes, order/ })).not.toBeInTheDocument();
+
+  const push = (status: OrderStatus) => {
+    act(() => {
+      FakeEventSource.open[0]?.onmessage?.({ data: JSON.stringify([order(status)]) });
+    });
+  };
+  push('OUT_FOR_DELIVERY');
+  expect(within(placed).getByRole('img', { name: 'Step 4 of 5' })).toBeInTheDocument();
+  push('DELIVERED');
+  expect(placed).toHaveTextContent('Delivered');
+  expect(FakeEventSource.open).toEqual([]); // nothing left to follow
+});
+
+test('a preview cannot be ordered once the cart is different', async () => {
+  answers['GET /api/chat'] = json([{ type: 'user', text: 'an idli' }, ...PREVIEWED]);
+  answers['GET /api/cart'] = json(FULL);
+  answers['PUT /api/cart/items/D1'] = json({
+    ...FULL,
+    items: [{ ...ITEMS[0], quantity: 2 }],
+    total: 572,
+  });
+  answers['POST /api/chat'] = stream({ type: 'text', text: 'Sure.' });
+  const { user } = await openHome();
+  expect(await screen.findByRole('button', { name: 'Yes, order for ₹286' })).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'One more Idli Sambar' }));
+
+  expect(bodies('PUT /api/cart/items/D1')).toEqual([{ quantity: 2 }]);
+  await user.click(await screen.findByRole('button', { name: 'Order this' }));
+  expect(screen.queryByRole('button', { name: /Yes, order/ })).not.toBeInTheDocument();
+  expect(bodies('POST /api/chat')).toEqual([{ text: 'I want to order what is in my cart' }]);
+});
+
+test('shows what each tool did, with the details one click away', async () => {
+  const filters = { query: 'biryani', max_price: 300, max_eta_minutes: 30, min_spice: 4 };
+  answers['GET /api/chat'] = json([
+    { type: 'user', text: 'chicken biryani' },
+    { type: 'tool_call', id: 'a', name: 'search_restaurants', arguments: filters },
+    { type: 'tool_result', id: 'a', ok: true, result: { restaurants: [], total_restaurants: 0 } },
+    { type: 'tool_call', id: 'b', name: 'add_to_cart', arguments: { dish_id: 'D2' } },
+    { type: 'tool_result', id: 'b', ok: false, result: { error: 'DIET_CONFLICT: Not veg.' } },
+  ] satisfies ChatEvent[]);
+  await openHome();
+  const [search, add] = await screen.findAllByRole('listitem');
+  expect(search).toHaveTextContent('Search for biryani, spicy, under ₹300, within 30 min');
+  expect(search).toHaveTextContent('Nothing found');
+  expect(add).toHaveTextContent('Put 1 in the cart');
+  expect(add).toHaveTextContent('Refused');
+  expect(add).toHaveTextContent('DIET_CONFLICT: Not veg.');
+});
+
+test('reports a failure and keeps the conversation', async () => {
+  answers['POST /api/chat'] = refusal(429, 'TOO_MANY_REQUESTS', 'Try again in 20 seconds.');
+  const { user } = await openHome();
+  await user.click(screen.getByRole('button', { name: 'Biryani for two' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 20 seconds.');
+  expect(within(screen.getByRole('log')).getByText('Biryani for two')).toBeInTheDocument();
+
+  answers['DELETE /api/chat'] = () => new Response(null, { status: 204 });
+  await user.click(screen.getByRole('button', { name: 'New chat' }));
+  expect(await screen.findByText('What are you hungry for?')).toBeInTheDocument();
+});
+
+test('goes back to the login page when the session has ended', async () => {
+  answers['POST /api/chat'] = refusal(401, 'NOT_AUTHENTICATED', 'Log in first.');
+  const { user, message } = await openHome();
+  await user.type(message, 'hello{Enter}');
+  expect(await screen.findByText('Welcome back')).toBeInTheDocument();
+});
+
+test('goes back to the login page when the cart needs a login', async () => {
+  answers['GET /api/cart'] = refusal(401, 'NOT_AUTHENTICATED', 'Log in first.');
+  render(<App />);
+  expect(await screen.findByText('Welcome back')).toBeInTheDocument();
+});
+
+test('cancels an order', async () => {
+  answers['GET /api/orders'] = json([order('PLACED')]);
+  answers['POST /api/orders/o1/cancel'] = json(order('CANCELLED'));
+  const { user } = await openHome();
+  const cancel = await screen.findByRole('button', { name: 'Cancel order' });
+  answers['GET /api/orders'] = json([order('CANCELLED')]);
+  await user.click(cancel);
+  expect(await screen.findByText(/cancelled/)).toBeInTheDocument();
+  expect(cancel).not.toBeInTheDocument();
+});
+
+test('saves the profile and forgets the location of another city', async () => {
+  answers['PUT /api/me/profile'] = json(ACCOUNT);
+  const { user } = await openHome();
+  await user.click(screen.getByRole('button', { name: 'Profile' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  await user.click(screen.getByRole('button', { name: 'Profile' }));
+  await user.selectOptions(screen.getByLabelText('City'), 'Delhi');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  const [same, moved] = bodies('PUT /api/me/profile');
+  expect(same).toEqual(ACCOUNT.profile);
+  expect(moved).toEqual({ ...ACCOUNT.profile, city: 'Delhi', lat: null, lng: null });
+});
+
+test('logs out', async () => {
+  answers['POST /api/auth/logout'] = () => new Response(null, { status: 204 });
+  const { user } = await openHome();
+  await user.click(screen.getByRole('button', { name: 'Profile' }));
+  await user.click(screen.getByRole('button', { name: 'Log out' }));
+  expect(await screen.findByText('Welcome back')).toBeInTheDocument();
 });
