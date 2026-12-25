@@ -4,6 +4,7 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 from typing import TYPE_CHECKING
 
+import httpx2
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -13,15 +14,19 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from starlette.routing import Route
 
-from app.api import accounts, catalogue, orders
+from app.api import accounts, catalogue, chat, orders
 from app.config import Settings
 from app.errors import AppError
+from app.genie import Genie
+from app.llm import ChatCompletionsLlm
 from app.mcp_server import create_mcp_app, create_mcp_server
 from app.rate_limits import RateLimits
 from app.simulator import Simulator
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
+
+    from app.llm import Llm
 
 
 class Health(BaseModel):
@@ -56,11 +61,12 @@ def handle_invalid_request(_: Request, error: RequestValidationError) -> JSONRes
     return error_response("INVALID_REQUEST", "; ".join(problems), 422)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, llm: Llm | None = None) -> FastAPI:
     """Build the app.
 
     Args:
         settings: Settings to use. Read from the environment when omitted.
+        llm: The language model behind Genie. Built from the settings when omitted.
 
     Returns:
         The configured FastAPI app.
@@ -72,13 +78,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     rate_limits = RateLimits()
     mcp_server = create_mcp_server(new_session, settings.simulator_speed, rate_limits.customer)
     mcp_app = create_mcp_app(mcp_server)
+    llm_http = httpx2.AsyncClient(base_url=settings.llm_base_url, timeout=60)
+    if llm is None and settings.llm_api_key:
+        llm_http.headers["Authorization"] = f"Bearer {settings.llm_api_key.get_secret_value()}"
+        llm = ChatCompletionsLlm(llm_http, settings.llm_model, settings.llm_reasoning_effort)
+    genie = Genie(new_session, mcp_app, llm)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        """Run the order simulator and the MCP server for as long as the service runs."""
+        """Run the order simulator, the MCP server and Genie for as long as the service runs."""
         task = asyncio.create_task(simulator.run())
-        async with mcp_server.session_manager.run():
+        async with llm_http, mcp_server.session_manager.run():
             yield
+            await genie.stop()
         task.cancel()
         with suppress(asyncio.CancelledError):
             await task
@@ -87,12 +99,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.new_session = new_session
     app.state.rate_limits = rate_limits
+    app.state.genie = genie
 
     app.exception_handler(AppError)(handle_app_error)
     app.exception_handler(RequestValidationError)(handle_invalid_request)
     app.include_router(accounts.router)
     app.include_router(catalogue.router)
     app.include_router(orders.router)
+    app.include_router(chat.router)
 
     # A route and not a mount, which would answer /mcp with a redirect to /mcp/ that some clients refuse
     app.router.routes.append(Route("/mcp", mcp_app))

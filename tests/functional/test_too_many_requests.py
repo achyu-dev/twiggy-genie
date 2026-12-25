@@ -61,6 +61,13 @@ def test_customer_requests_are_limited_per_user(as_user: AsUser, monkeypatch: py
     assert ravi.get("/api/cart").status_code == 200
 
 
+@pytest.mark.parametrize("limit", ["chat", "chat_address"])
+def test_messages_to_genie_are_limited(as_user: AsUser, monkeypatch: pytest.MonkeyPatch, limit: str) -> None:
+    user = as_user()
+    monkeypatch.setattr(getattr(limits_of(user), limit), "_tries", 0)
+    assert user.post("/api/chat", json={"text": "hi"}).status_code == 429
+
+
 def test_visitors_behind_a_proxy_are_told_apart(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     app = cast("FastAPI", client.app)
     monkeypatch.setattr(limits_of(client).login_address, "_clock", lambda: 0.0)

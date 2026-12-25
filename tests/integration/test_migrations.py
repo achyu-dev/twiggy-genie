@@ -54,9 +54,10 @@ def test_prepare_fills_an_empty_database_and_can_run_again(
 
 def test_prepare_leaves_a_newer_database_alone(engine: Engine, database_url: str) -> None:
     with engine.begin() as connection:
+        current = connection.scalar(text("SELECT version_num FROM alembic_version"))
         connection.execute(text("UPDATE alembic_version SET version_num = '9999'"))
     try:
         assert "newer than this code (9999)" in prepare(database_url)
     finally:
         with engine.begin() as connection:
-            connection.execute(text("UPDATE alembic_version SET version_num = '0001'"))
+            connection.execute(text("UPDATE alembic_version SET version_num = :current"), {"current": current})

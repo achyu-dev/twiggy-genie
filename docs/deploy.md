@@ -30,6 +30,7 @@ Create two web services from this repository:
 | Compute plan       | Free, or a paid plan for production so that it never sleeps                                          |
 | `DATABASE_URL`     | The connection string of that environment's Neon project                                             |
 | `CLIENT_IP_HEADER` | `CF-Connecting-IP`                                                                                   |
+| `LLM_API_KEY`      | A Gemini key for Genie. Without one, everything else still works                                     |
 | Health check path  | `/health`                                                                                            |
 | Auto-deploy        | Off, because the workflows deploy after CI                                                           |
 
