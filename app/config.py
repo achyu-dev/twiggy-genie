@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://twiggy:twiggy@localhost:5432/twiggy"
     # Off only for local testing in Safari, which refuses secure cookies on http://localhost
     cookie_secure: bool = True
+    # Header in which the hosting proxy puts the visitor's address. Without a proxy, visitors could fake it, so leave it
+    # unset. The rate limits rely on it.
+    client_ip_header: str | None = None
     # How many times faster than real life orders move on, so a delivery can be watched in minutes
     simulator_speed: float = Field(10, gt=0)
     web_dist: Path = PROJECT_ROOT / "frontend" / "dist"

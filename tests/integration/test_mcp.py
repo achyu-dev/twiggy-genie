@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.main import create_app
 from app.models import Restaurant
+from scripts.smoke_test import SmokeTestError, smoke_test
 
 pytestmark = pytest.mark.anyio
 
@@ -37,8 +38,10 @@ def anyio_backend() -> str:
 
 
 @pytest.fixture(scope="module")
-def app(database_url: str) -> FastAPI:
-    return create_app(Settings(database_url=database_url))
+def app(database_url: str, tmp_path_factory: pytest.TempPathFactory) -> FastAPI:
+    web_dist = tmp_path_factory.mktemp("dist")
+    (web_dist / "index.html").write_text('<div id="root"></div>')
+    return create_app(Settings(database_url=database_url, web_dist=web_dist))
 
 
 @pytest.fixture(scope="module")
@@ -238,3 +241,17 @@ async def test_runaway_assistants_are_told_to_wait(
         await use(client, "view_cart")
         monkeypatch.setattr(app.state.rate_limits.customer, "_tries", 0)
         assert "TOO_MANY_REQUESTS: Too many requests. Try again in" in await refused(client, "view_cart")
+
+
+async def test_smoke_test_passes_on_a_working_service_and_notices_problems(
+    url: str, app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await smoke_test(url, wait=5)
+
+    monkeypatch.setattr(app.state.rate_limits.customer, "_tries", 0)
+    with pytest.raises(ExceptionGroup) as failure:
+        await smoke_test(url, wait=5)
+    assert failure.group_contains(SmokeTestError, match="TOO_MANY_REQUESTS")
+
+    with pytest.raises(SmokeTestError, match="did not answer in time"):
+        await smoke_test("http://127.0.0.1:9", wait=0)

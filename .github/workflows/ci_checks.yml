@@ -150,9 +150,9 @@ jobs:
       - name: Check it migrates, seeds, starts and serves the API and web app
         run: |
           set -euo pipefail
-          trap 'docker compose logs setup app' EXIT
+          trap 'docker compose logs app' EXIT
           docker compose up --detach
-          curl --fail --silent --show-error --retry 15 --retry-delay 1 --retry-all-errors http://localhost:8000/health
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8000/health
           curl --fail --silent --show-error http://localhost:8000/ | grep --quiet 'id="root"'
 
   version_check:

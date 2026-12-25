@@ -1,6 +1,6 @@
 [project]
 name = "twiggy-genie"
-version = "0.6.0"
+version = "0.7.0"
 description = "Order food from any AI assistant, over MCP."
 readme = "README.md"
 requires-python = ">=3.14"

@@ -1,0 +1,88 @@
+# Adapted from https://github.com/pesu-dev/auth (MIT License)
+# Releases dev's latest commit to production. Only ever started by hand.
+#
+#   1. Stops unless CI passed on the commit and its version is new
+#   2. Deploys it. If the deploy fails, Render keeps the previous version running
+#   3. Orders through the live service. If that fails, deploys the previous commit again
+#   4. Tags the version, publishes a GitHub release and moves main to the commit
+name: Release to production
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy_production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release
+    if: github.ref_name == 'dev'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # to look up the CI result
+      contents: write # to tag, release and move main
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      SERVICE_ID: ${{ vars.RENDER_PRODUCTION_SERVICE_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Check that CI passed on this commit
+        run: |
+          set -euo pipefail
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci_checks.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=dev" \
+            --jq '.workflow_runs[0] | (.conclusion // .status) // "missing"')
+          if [ "$result" != "success" ]; then
+            echo "::error::CI on dev for $GITHUB_SHA is '$result', not 'success'."
+            exit 1
+          fi
+
+      - name: Check that the version is new
+        id: version
+        run: |
+          set -euo pipefail
+          tag="v$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # Releasing the same commit again is fine, so that a release that stopped halfway can be finished
+          if released=$(git rev-list -n 1 "$tag" 2>/dev/null) && [ "$released" != "$GITHUB_SHA" ]; then
+            echo "::error::$tag was already released from $released. Raise the version on dev first."
+            exit 1
+          fi
+
+      - name: Deploy this commit
+        id: deploy
+        run: python3 .github/scripts/deploy_render.py --service-id "$SERVICE_ID" --commit "$GITHUB_SHA"
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Order through the live service
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: uv run --locked --no-dev python -m scripts.smoke_test "$URL"
+
+      - name: Roll back
+        if: failure() && steps.deploy.outcome == 'success' && steps.deploy.outputs.previous_commit != ''
+        env:
+          PREVIOUS: ${{ steps.deploy.outputs.previous_commit }}
+        run: python3 .github/scripts/deploy_render.py --service-id "$SERVICE_ID" --commit "$PREVIOUS"
+
+      - name: Publish the release
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+
+      # Not forced, so this fails if main holds anything that dev does not
+      - name: Move main to the released commit
+        run: git push origin "$GITHUB_SHA:refs/heads/main"

@@ -59,3 +59,17 @@ def test_customer_requests_are_limited_per_user(as_user: AsUser, monkeypatch: py
     assert [asha.get(path).status_code for path in ("/api/cart", "/api/orders")] == [200, 429]
     assert limits_of(ravi).customer is customer
     assert ravi.get("/api/cart").status_code == 200
+
+
+def test_visitors_behind_a_proxy_are_told_apart(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    app = cast("FastAPI", client.app)
+    monkeypatch.setattr(limits_of(client).login_address, "_clock", lambda: 0.0)
+    monkeypatch.setattr(limits_of(client).login_address, "_tries", 1)
+
+    def status(address: str) -> int:
+        body = {"email": "asha@example.com", "password": "wrong"}
+        return client.post("/api/auth/login", json=body, headers={"X-Visitor": address}).status_code
+
+    assert [status("1.1.1.1"), status("2.2.2.2")] == [401, 429]  # not configured, so the header is ignored
+    monkeypatch.setattr(app.state.settings, "client_ip_header", "X-Visitor")
+    assert [status("1.1.1.1"), status("2.2.2.2"), status("2.2.2.2")] == [401, 401, 429]
