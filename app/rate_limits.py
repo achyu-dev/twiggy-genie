@@ -69,3 +69,6 @@ class RateLimits:
         self.new_users = RateLimit(tries=60, seconds=60)
         # Search, cart and order requests, for one user, from the web and from assistants together
         self.customer = RateLimit(tries=300, seconds=60)
+        # Messages to Genie, for one user and for one address. Each uses up some of the language model's quota
+        self.chat = RateLimit(tries=15, seconds=60)
+        self.chat_address = RateLimit(tries=30, seconds=60)

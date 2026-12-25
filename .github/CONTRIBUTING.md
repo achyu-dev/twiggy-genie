@@ -30,6 +30,12 @@ uv run uvicorn app.main:app --reload
 pnpm --dir frontend dev
 ```
 
+Genie needs an `LLM_API_KEY` in `.env`. To talk to it in a terminal, as a new test user:
+
+```bash
+uv run python -m scripts.chat --diet veg --city Bengaluru --allergens peanut
+```
+
 ### With Docker instead
 
 `docker compose up --build` runs the app and its own database, with the tables and dataset loaded. Open http://localhost:8000.
@@ -37,7 +43,7 @@ pnpm --dir frontend dev
 ## Changing the database
 
 1. Edit the tables in `app/models.py`.
-1. Run `uv run alembic revision --autogenerate --rev-id 0002 -m "add something"`, with the next free number.
+1. Run `uv run alembic revision --autogenerate --rev-id 0003 -m "add something"`, with the next free number.
 1. Read the new file in `migrations/versions/`. Alembic does not notice every change, such as edited check constraints.
 1. Run `uv run alembic upgrade head`.
 

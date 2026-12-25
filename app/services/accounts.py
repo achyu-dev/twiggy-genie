@@ -127,7 +127,12 @@ def list_mcp_tokens(session: Session, user: User) -> Sequence[Token]:
     """List a user's working MCP tokens, newest first."""
     return session.scalars(
         select(Token)
-        .where(Token.user_id == user.id, Token.kind == TokenKind.MCP, Token.revoked_at.is_(None))
+        .where(
+            Token.user_id == user.id,
+            Token.kind == TokenKind.MCP,
+            Token.revoked_at.is_(None),
+            or_(Token.expires_at.is_(None), Token.expires_at > datetime.now(UTC)),
+        )
         .order_by(Token.created_at.desc(), Token.id)
     ).all()
 

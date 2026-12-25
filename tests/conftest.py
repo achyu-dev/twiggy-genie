@@ -1,11 +1,15 @@
 """A real, freshly migrated database holding the dataset. Each test's changes are rolled back."""
 
 import os
+import threading
+import time
 from collections.abc import Callable, Iterator
 
 import pytest
+import uvicorn
 from alembic import command
 from alembic.config import Config
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
@@ -96,3 +100,27 @@ def as_user(new_client: Callable[[], TestClient]) -> AsUser:
         return client
 
     return make
+
+
+@pytest.fixture(scope="module")
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture(scope="module")
+def url(engine: Engine, app: FastAPI) -> Iterator[str]:
+    """Run the test module's own `app` on a free port. Removes what was saved afterwards."""
+    server = uvicorn.Server(uvicorn.Config(app, port=0, log_level="warning"))
+    thread = threading.Thread(target=server.run)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 10
+        while not server.started:
+            assert thread.is_alive() and time.monotonic() < deadline, "the service did not start"
+            time.sleep(0.02)
+        yield f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
+    finally:
+        server.should_exit = True
+        thread.join(10)
+        with engine.begin() as connection:
+            connection.execute(text("TRUNCATE users CASCADE"))

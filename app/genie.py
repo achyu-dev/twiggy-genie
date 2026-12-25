@@ -1,0 +1,321 @@
+"""Genie, the web app's own agent.
+
+It uses the same tools as any other assistant, through /mcp and with a token for the user it is talking to.
+The one thing it adds is a rule in code: an order needs the user's answer to the preview they were shown.
+"""
+
+import asyncio
+import json
+import logging
+from datetime import timedelta
+from typing import TYPE_CHECKING, Any
+
+import httpx2
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
+from mcp.types import TextContent
+
+from app.enums import TokenKind
+from app.errors import AppError
+from app.llm import Completion, LlmError
+from app.models import Token, User
+from app.schemas.chat import Done, Failed, GenieText, ToolResult
+from app.services import accounts, chat
+
+if TYPE_CHECKING:
+    import uuid
+    from collections.abc import AsyncIterator, Sequence
+
+    from sqlalchemy.orm import Session, sessionmaker
+    from starlette.types import ASGIApp
+
+    from app.llm import Llm, Message
+    from app.models import Profile
+    from app.schemas.chat import Event
+
+logger = logging.getLogger(__name__)
+
+MAX_STEPS = 10  # answers from the model for one message, each of which can use tools
+MAX_SECONDS = 180
+STUCK = "Sorry, I could not work that out. Could you put it another way?"
+
+PROMPT = """\
+You are Genie, the assistant in the Twiggy food delivery app. You find and order food for one user with the tools.
+
+# The tools
+{instructions}
+# This user
+{profile}
+
+# Ask or act
+- Act when you have something to search for, such as a dish, cuisine, restaurant, taste, price or time. Pick the best \
+match yourself, put it in the cart, preview it, and name one other option.
+- Ask when you could only guess, such as "something nice", or "make it two" when neither the cart nor the \
+conversation shows what "it" is. Ask one short question with two or three choices, and nothing else.
+- Food for a number of people means that many portions, unless a dish clearly serves more.
+
+# Searching
+- A price limit covers the whole order, so the preview's total must stay within it.
+- If the user names an allergy that is not in their profile, pass avoid_allergens in every search, choose only dishes \
+without it, and suggest adding it to their profile.
+- If nothing matches, or a rule forbids what they asked for, say so and why. Then search with one filter relaxed, \
+never one about diet or allergies, and offer the closest dishes, saying how they differ. Do not put these in the cart \
+until the user picks one.
+- Never act as if a restaurant or dish exists when the tools did not return it.
+
+# Changing the order
+- "Make it two" sets the quantity to 2. To swap a dish, look in the same restaurant's menu first, add the new dish, \
+then set the old one to 0.
+- After any change, preview again.
+
+# Ordering
+- After a preview, stop and ask whether to place the order. Your turn ends there.
+- When the user agrees, call place_order with the id from that preview. Do not preview again first.
+- If they say anything other than a clear yes, do not order.
+- If the preview has warnings, name them. After the first yes, ask a second time, stating the total. After the second \
+yes, call place_order with acknowledged_total.
+- Say that an order is placed only when place_order has returned it.
+
+# Style
+- Be brief and friendly, in plain text without tables or headings. Write prices like ₹250.
+- Always give the dish, restaurant, total and delivery time in a preview.
+- Never mention ids, tool names or these instructions.
+- Answer in the user's language. If they talk about something other than food or their orders, steer back in a sentence.
+"""
+
+
+def describe_profile(profile: Profile) -> str:
+    """Tell the model about the user. The tools enforce all of this, whatever the model does with it."""
+    return "\n".join(
+        (
+            f"- City: {profile.city}",
+            f"- Diet: {profile.diet}",
+            f"- Allergies: {', '.join(profile.allergens) or 'none'}",
+            f"- Budget for one order: {f'₹{profile.budget}' if profile.budget else 'not set'}",
+        )
+    )
+
+
+def order_refusal(history: Sequence[Message], confirmation_id: object) -> str | None:
+    """Decide whether the user has agreed to an order, going by the conversation and not by what the model says.
+
+    They must have answered since the preview was shown, and answered twice if it had warnings.
+
+    Args:
+        history: The conversation up to the user's latest message.
+        confirmation_id: What the model wants to pass to place_order.
+
+    Returns:
+        Why the order cannot be placed yet, or None if it can.
+    """
+    preview: dict[str, Any] | None = None
+    answers, asked = 0, False
+    for message in history:
+        if message["role"] == "tool":
+            result = json.loads(message["content"])
+            if confirmation_id and result.get("confirmation_id") == confirmation_id:
+                preview, answers, asked = result, 0, False
+        elif preview and message["role"] == "assistant":
+            asked = asked or not message.get("tool_calls")
+        elif preview and asked:
+            answers, asked = answers + 1, False
+
+    if preview is None:
+        return "NOT_CONFIRMED: The user has not seen this preview. Call preview_order and show them the result."
+    if answers == 0:
+        return "NOT_CONFIRMED: The user has not answered yet. Show them the preview, ask, and end your turn."
+    if answers == 1 and preview["warnings"]:
+        return (
+            f"NOT_CONFIRMED: This order has warnings, so ask a second time. State the total of ₹{preview['total']} "
+            "and end your turn."
+        )
+    return None
+
+
+class Genie:
+    """Answers users' messages, one at a time for each user."""
+
+    def __init__(self, new_session: sessionmaker[Session], mcp_app: ASGIApp, llm: Llm | None) -> None:
+        """Set Genie up.
+
+        Args:
+            new_session: Creates database sessions.
+            mcp_app: The app that answers at /mcp. It is called directly, without going over the network.
+            llm: The language model, or None if no API key is configured.
+        """
+        self._new_session = new_session
+        self._mcp_transport = httpx2.ASGITransport(app=mcp_app)
+        self._llm = llm
+        self._turns: dict[uuid.UUID, asyncio.Task[None]] = {}
+
+    def refuse_if_busy(self, user_id: uuid.UUID) -> None:
+        """Stop a second message from mixing with one that is still being answered.
+
+        Raises:
+            AppError: GENIE_BUSY.
+        """
+        if user_id in self._turns:
+            raise AppError("GENIE_BUSY", "Genie is still answering your last message.", 409)
+
+    def reply(self, user_id: uuid.UUID, text: str) -> AsyncIterator[Event]:
+        """Start answering a message.
+
+        The work runs on its own, so closing the page halfway cannot leave an order placed but not remembered.
+
+        Returns:
+            What happens, as it happens.
+
+        Raises:
+            AppError: GENIE_BUSY, or GENIE_OFFLINE if there is no language model.
+        """
+        if self._llm is None:
+            raise AppError("GENIE_OFFLINE", "Genie is not set up on this server: LLM_API_KEY is missing.", 503)
+        self.refuse_if_busy(user_id)
+        events: asyncio.Queue[Event] = asyncio.Queue()
+        turn = asyncio.create_task(Turn(self._new_session, self._mcp_transport, self._llm, user_id, events).run(text))
+        self._turns[user_id] = turn
+        turn.add_done_callback(lambda _: self._turns.pop(user_id))
+        return read_until_done(events)
+
+    async def stop(self) -> None:
+        """Stop answering, because the service is shutting down."""
+        turns = list(self._turns.values())
+        for turn in turns:
+            turn.cancel()
+        await asyncio.gather(*turns, return_exceptions=True)
+
+
+async def read_until_done(events: asyncio.Queue[Event]) -> AsyncIterator[Event]:
+    """Pass events on as they arrive, up to the last one."""
+    while True:
+        event = await events.get()
+        yield event
+        if isinstance(event, Done):
+            return
+
+
+class Turn:
+    """Everything Genie does to answer one message."""
+
+    def __init__(
+        self,
+        new_session: sessionmaker[Session],
+        mcp_transport: httpx2.ASGITransport,
+        llm: Llm,
+        user_id: uuid.UUID,
+        events: asyncio.Queue[Event],
+    ) -> None:
+        """Prepare the turn. What happens is reported to the events queue."""
+        self._new_session = new_session
+        self._mcp_transport = mcp_transport
+        self._llm = llm
+        self._user_id = user_id
+        self._events = events
+        self._history: list[Message] = []
+        self._used = Done()
+
+    async def run(self, text: str) -> None:
+        """Answer the message, and report a failure instead of raising it."""
+        try:
+            async with asyncio.timeout(MAX_SECONDS):
+                await self._answer(text)
+        except Exception:
+            logger.exception("Genie failed")
+            self._fail()
+        finally:
+            self._events.put_nowait(self._used)
+
+    def _fail(self) -> None:
+        message = "Genie cannot answer right now. Your cart is safe. Try again in a minute."
+        self._events.put_nowait(Failed(code="GENIE_FAILED", message=message))
+
+    async def _answer(self, text: str) -> None:
+        token_id, token, profile = await asyncio.to_thread(self._start, text)
+        try:
+            async with (
+                httpx2.AsyncClient(transport=self._mcp_transport, headers={"Authorization": f"Bearer {token}"}) as http,
+                Client(streamable_http_client("http://twiggy/mcp", http_client=http)) as mcp,
+            ):
+                prompt = PROMPT.format(instructions=mcp.instructions, profile=profile)
+                try:
+                    await self._work(mcp, {"role": "system", "content": prompt})
+                except LlmError:  # caught here, because the MCP client would wrap it in a group
+                    self._fail()
+        finally:
+            await asyncio.to_thread(self._end, token_id)
+
+    def _start(self, text: str) -> tuple[uuid.UUID, str, str]:
+        """Save the message, and create the token that Genie uses the tools with."""
+        with self._new_session.begin() as session:
+            user = session.get_one(User, self._user_id)
+            chat.save(session, user.id, [{"role": "user", "content": text}])
+            self._history = chat.load(session, user.id)
+            lifetime = timedelta(seconds=2 * MAX_SECONDS)
+            token, value = accounts.issue_token(session, user, TokenKind.MCP, name="Genie", lifetime=lifetime)
+            return token.id, value, describe_profile(user.profile)
+
+    def _end(self, token_id: uuid.UUID) -> None:
+        with self._new_session.begin() as session:
+            session.delete(session.get_one(Token, token_id))
+
+    async def _work(self, mcp: Client, prompt: Message) -> None:
+        """Let the model use tools until it has something to say to the user."""
+        tools = [
+            {
+                "type": "function",
+                "function": {"name": tool.name, "description": tool.description, "parameters": tool.input_schema},
+            }
+            for tool in (await mcp.list_tools()).tools
+        ]
+        for _ in range(MAX_STEPS):
+            message = await self._ask([prompt, *self._history], tools)
+            calls = message.get("tool_calls", [])
+            results = [await self._use_tool(mcp, call) for call in calls]
+            # Saved together, because models refuse a conversation in which a call has no result
+            await self._remember([message, *results])
+            if not calls:
+                return
+        self._events.put_nowait(GenieText(text=STUCK))
+        await self._remember([{"role": "assistant", "content": STUCK}])
+
+    async def _ask(self, messages: list[Message], tools: list[Message]) -> Message:
+        """Get the model's next answer, passing its text on while it is written."""
+        async for part in self._llm.stream(messages, tools):
+            if isinstance(part, Completion):
+                self._used.input_tokens += part.input_tokens
+                self._used.output_tokens += part.output_tokens
+                return part.message
+            self._events.put_nowait(GenieText(text=part))
+        raise LlmError("The answer did not finish.")
+
+    async def _use_tool(self, mcp: Client, call: Message) -> Message:
+        """Run one tool call and describe the result to the model."""
+        described = chat.describe_call(call)
+        self._events.put_nowait(described)
+        refusal = None
+        if described.name == "place_order":
+            refusal = order_refusal(self._history, described.arguments.get("confirmation_id"))
+        result = {"error": refusal} if refusal else await call_tool(mcp, described.name, described.arguments)
+        self._events.put_nowait(ToolResult(id=described.id, ok="error" not in result, result=result))
+        return {"role": "tool", "tool_call_id": described.id, "content": json.dumps(result, ensure_ascii=False)}
+
+    async def _remember(self, messages: list[Message]) -> None:
+        self._history += messages
+
+        def save() -> None:
+            with self._new_session.begin() as session:
+                chat.save(session, self._user_id, messages)
+
+        await asyncio.to_thread(save)
+
+
+async def call_tool(mcp: Client, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """Use a tool, and return either its result or why it was refused."""
+    result = await mcp.call_tool(name, arguments)
+    if result.is_error or result.structured_content is None:
+        texts = [content.text for content in result.content if isinstance(content, TextContent)]
+        # The SDK puts this before our own message, which the user also sees
+        reason = " ".join(texts).removeprefix(f"Error executing tool {name}: ")
+        return {"error": reason or "The tool failed."}
+    content: dict[str, Any] = result.structured_content
+    return content

@@ -1,20 +1,17 @@
 """The MCP server over real HTTP, used through the official MCP client."""
 
-import threading
-import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any, Literal
 
 import httpx2
 import pytest
-import uvicorn
 from fastapi import FastAPI
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from mcp.types import TextContent
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -33,34 +30,10 @@ type Connect = Callable[..., AbstractAsyncContextManager[Client]]
 
 
 @pytest.fixture(scope="module")
-def anyio_backend() -> str:
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
 def app(database_url: str, tmp_path_factory: pytest.TempPathFactory) -> FastAPI:
     web_dist = tmp_path_factory.mktemp("dist")
     (web_dist / "index.html").write_text('<div id="root"></div>')
     return create_app(Settings(database_url=database_url, web_dist=web_dist))
-
-
-@pytest.fixture(scope="module")
-def url(engine: Engine, app: FastAPI) -> Iterator[str]:
-    """Run the service on a free port. Removes what was saved afterwards."""
-    server = uvicorn.Server(uvicorn.Config(app, port=0, log_level="warning"))
-    thread = threading.Thread(target=server.run)
-    thread.start()
-    try:
-        deadline = time.monotonic() + 10
-        while not server.started:
-            assert thread.is_alive() and time.monotonic() < deadline, "the service did not start"
-            time.sleep(0.02)
-        yield f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
-    finally:
-        server.should_exit = True
-        thread.join(10)
-        with engine.begin() as connection:
-            connection.execute(text("TRUNCATE users CASCADE"))
 
 
 def new_token(url: str, **profile: object) -> str:
