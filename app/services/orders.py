@@ -37,6 +37,8 @@ if TYPE_CHECKING:
 
 CONFIRMATION_LIFETIME = timedelta(minutes=10)
 ORDERS_LISTED = 20
+# Key in session.info for the ids of users whose orders changed, which the order feed picks up
+CHANGED_FOR = "orders_changed_for"
 
 # What follows each status, and how far into the delivery time it happens
 NEXT_STATUS = {
@@ -125,6 +127,7 @@ def place(
     cart.items.clear()
     save_change(session, user, cart)
     session.info["order_placed"] = True  # wakes the simulator once this is saved
+    note_change(session, order)
     return describe_order(session, order)
 
 
@@ -221,8 +224,14 @@ def cancel(session: Session, user: User, order_id: uuid.UUID) -> OrderInfo:
     order.status = OrderStatus.CANCELLED
     order.next_status_at = None
     order.events.append(OrderEvent(status=OrderStatus.CANCELLED, created_at=datetime.now(UTC)))
+    note_change(session, order)
     session.flush()
     return describe_order(session, order)
+
+
+def note_change(session: Session, order: Order) -> None:
+    """Remember whose order changed, so that their open pages hear about it once it is saved."""
+    session.info.setdefault(CHANGED_FOR, set()).add(order.user_id)
 
 
 def own_order(session: Session, user: User, order_id: uuid.UUID, *, lock: bool = False) -> Order:
@@ -254,6 +263,7 @@ def advance_due_orders(session: Session, speed: float) -> bool:
         select(Order).where(Order.next_status_at <= now).with_for_update(skip_locked=True)
     ).all()
     for order in due:
+        note_change(session, order)
         while order.next_status_at and order.next_status_at <= now:
             order.status, _ = NEXT_STATUS[order.status]
             order.events.append(OrderEvent(status=order.status, created_at=order.next_status_at))

@@ -20,6 +20,7 @@ from app.errors import AppError
 from app.genie import Genie
 from app.llm import ChatCompletionsLlm
 from app.mcp_server import create_mcp_app, create_mcp_server
+from app.order_feed import OrderFeed
 from app.rate_limits import RateLimits
 from app.simulator import Simulator
 
@@ -78,10 +79,10 @@ def create_app(settings: Settings | None = None, llm: Llm | None = None) -> Fast
     rate_limits = RateLimits()
     mcp_server = create_mcp_server(new_session, settings.simulator_speed, rate_limits.customer)
     mcp_app = create_mcp_app(mcp_server)
-    llm_http = httpx2.AsyncClient(base_url=settings.llm_base_url, timeout=60)
+    llm_http = httpx2.AsyncClient(base_url=settings.llm_base_url, timeout=30)
     if llm is None and settings.llm_api_key:
         llm_http.headers["Authorization"] = f"Bearer {settings.llm_api_key.get_secret_value()}"
-        llm = ChatCompletionsLlm(llm_http, settings.llm_model, settings.llm_reasoning_effort)
+        llm = ChatCompletionsLlm(llm_http, settings.llm_models, settings.llm_reasoning_effort)
     genie = Genie(new_session, mcp_app, llm)
 
     @asynccontextmanager
@@ -100,6 +101,7 @@ def create_app(settings: Settings | None = None, llm: Llm | None = None) -> Fast
     app.state.new_session = new_session
     app.state.rate_limits = rate_limits
     app.state.genie = genie
+    app.state.order_feed = OrderFeed(new_session)
 
     app.exception_handler(AppError)(handle_app_error)
     app.exception_handler(RequestValidationError)(handle_invalid_request)

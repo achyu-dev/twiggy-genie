@@ -23,7 +23,7 @@ React app ──► /api/chat (Genie) ──┘                              ▲
 | Database         | Postgres (installed locally for development, Neon when deployed)                          |
 | MCP              | Official MCP Python SDK, Streamable HTTP                                                  |
 | Agent            | Our own small tool loop, with an OpenAI-compatible LLM adapter (Gemini, Groq, OpenRouter) |
-| Frontend         | React, Vite, TypeScript, Tailwind, shadcn/ui                                              |
+| Frontend         | React, Vite, TypeScript, Tailwind                                                         |
 | Python quality   | Ruff (rules from the sample `pyproject.toml`), mypy, pytest with branch coverage          |
 | Frontend quality | ESLint, Prettier, `tsc`, Vitest                                                           |
 | Repo quality     | pre-commit, secret scan, GitHub Actions (adapted from `samplefiles/`)                     |

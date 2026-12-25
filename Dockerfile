@@ -31,5 +31,6 @@ COPY --from=web /web/dist frontend/dist
 USER 10001
 EXPOSE 8000
 # If the database cannot be prepared, the container stops, and the host keeps the previous version running.
+# Pages that follow an order stay connected, so shutting down does not wait for them forever.
 # exec makes uvicorn the main process, so it receives the stop signal and shuts down cleanly.
-CMD ["sh", "-c", "python -m scripts.prepare && exec uvicorn app.main:app --host 0.0.0.0 --port $PORT"]
+CMD ["sh", "-c", "python -m scripts.prepare && exec uvicorn app.main:app --host 0.0.0.0 --port $PORT --timeout-graceful-shutdown 20"]

@@ -1,46 +1,62 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
-type ServiceStatus = 'checking' | 'online' | 'offline';
+import { AuthScreen } from './components/AuthScreen';
+import { Home } from './components/Home';
+import { Logo } from './components/Sprig';
+import { ApiError, api } from './lib/api';
+import type { Account } from './lib/types';
 
-const STATUS: Record<ServiceStatus, { label: string; dot: string }> = {
-  checking: { label: 'Checking the service…', dot: 'bg-stone-400' },
-  online: { label: 'Service is online', dot: 'bg-green-600' },
-  offline: { label: 'Service is offline', dot: 'bg-red-600' },
-};
+const RETRY_MS = 5000;
 
-function useServiceStatus(): ServiceStatus {
-  const [status, setStatus] = useState<ServiceStatus>('checking');
+type State = 'loading' | 'unreachable' | 'logged out' | Account;
 
+export function App() {
+  const [state, setState] = useState<State>('loading');
+  const logOut = useCallback(() => {
+    setState('logged out');
+  }, []);
+
+  // Keeps trying, because a free server that was asleep takes about a minute to start
   useEffect(() => {
-    const controller = new AbortController();
-    fetch('/health', { signal: controller.signal })
-      .then((response) => {
-        setStatus(response.ok ? 'online' : 'offline');
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setStatus('offline');
-        }
-      });
+    let left = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function load() {
+      let next: State;
+      try {
+        next = await api.account();
+      } catch (error) {
+        const loggedOut = error instanceof ApiError && error.status === 401;
+        next = loggedOut ? 'logged out' : 'unreachable';
+      }
+      if (left) {
+        return;
+      }
+      setState(next);
+      if (next === 'unreachable') {
+        timer = setTimeout(() => void load(), RETRY_MS);
+      }
+    }
+    void load();
     return () => {
-      controller.abort();
+      left = true;
+      clearTimeout(timer);
     };
   }, []);
 
-  return status;
-}
-
-export function App() {
-  const { label, dot } = STATUS[useServiceStatus()];
-
-  return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-stone-50 px-6 text-center text-stone-900 dark:bg-stone-950 dark:text-stone-100">
-      <h1 className="text-3xl font-semibold tracking-tight">Twiggy Genie</h1>
-      <p className="text-stone-600 dark:text-stone-400">Order food by chatting. Coming soon.</p>
-      <p role="status" className="mt-4 flex items-center gap-2 text-sm">
-        <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
-        {label}
-      </p>
-    </main>
-  );
+  if (state === 'loading' || state === 'unreachable') {
+    return (
+      <main className="grid min-h-full place-content-center justify-items-center gap-3 p-6 text-center">
+        <Logo className="size-12 animate-breathe" />
+        {state === 'loading' ? (
+          <p className="animate-appear-late text-muted">Starting up. This can take a minute.</p>
+        ) : (
+          <p role="status">Twiggy cannot be reached. Trying again…</p>
+        )}
+      </main>
+    );
+  }
+  if (state === 'logged out') {
+    return <AuthScreen onLogIn={setState} />;
+  }
+  return <Home account={state} onAccount={setState} onLoggedOut={logOut} />;
 }

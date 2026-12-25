@@ -26,15 +26,11 @@ uv run python -m scripts.seed
 Run these in two terminals, and open http://localhost:5173:
 
 ```bash
-uv run uvicorn app.main:app --reload
+uv run uvicorn app.main:app --reload --timeout-graceful-shutdown 1
 pnpm --dir frontend dev
 ```
 
-Genie needs an `LLM_API_KEY` in `.env`. To talk to it in a terminal, as a new test user:
-
-```bash
-uv run python -m scripts.chat --diet veg --city Bengaluru --allergens peanut
-```
+Genie needs an `LLM_API_KEY` in `.env`. Everything else works without one.
 
 ### With Docker instead
 
