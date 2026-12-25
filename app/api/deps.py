@@ -36,7 +36,10 @@ RateLimitsDep = Annotated[RateLimits, Depends(get_rate_limits)]
 
 
 def get_address(request: Request) -> str:
-    """Tell visitors apart by their IP address."""
+    """Tell visitors apart by their IP address. Behind a proxy, the connection itself comes from the proxy."""
+    header = request.app.state.settings.client_ip_header
+    if header and (address := request.headers.get(header)):
+        return str(address)
     return request.client.host if request.client else "unknown"
 
 

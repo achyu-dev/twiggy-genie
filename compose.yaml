@@ -17,29 +17,20 @@ services:
       timeout: 3s
       retries: 15
 
-  # Creates the tables and loads the dataset, then exits
-  setup:
-    build: .
-    image: twiggy-genie
-    command: ["sh", "-c", "alembic upgrade head && python -m scripts.seed"]
-    environment: &database
-      # Inside Compose the database's host name is "db", not "localhost"
-      DATABASE_URL: postgresql://twiggy:twiggy@db:5432/twiggy
-    depends_on:
-      db:
-        condition: service_healthy
-
   app:
+    build: .
     image: twiggy-genie
     env_file:
       - path: .env
         required: false
-    environment: *database
+    environment:
+      # Inside Compose the database's host name is "db", not "localhost"
+      DATABASE_URL: postgresql://twiggy:twiggy@db:5432/twiggy
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
-      setup:
-        condition: service_completed_successfully
+      db:
+        condition: service_healthy
 
 volumes:
   db-data:

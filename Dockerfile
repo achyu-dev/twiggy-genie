@@ -21,7 +21,7 @@ WORKDIR /srv
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin twiggy
 COPY --from=python /srv/.venv .venv
 COPY app app
-# Used at release time to migrate and seed the database
+# Used at startup to migrate and seed the database
 COPY pyproject.toml ./
 COPY migrations migrations
 COPY scripts scripts
@@ -30,5 +30,6 @@ COPY --chown=10001 data data
 COPY --from=web /web/dist frontend/dist
 USER 10001
 EXPOSE 8000
-# exec makes uvicorn the main process, so it receives the stop signal and shuts down cleanly
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port $PORT"]
+# If the database cannot be prepared, the container stops, and the host keeps the previous version running.
+# exec makes uvicorn the main process, so it receives the stop signal and shuts down cleanly.
+CMD ["sh", "-c", "python -m scripts.prepare && exec uvicorn app.main:app --host 0.0.0.0 --port $PORT"]

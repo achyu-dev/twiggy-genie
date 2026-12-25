@@ -3,6 +3,7 @@ from alembic.config import Config
 from sqlalchemy import Connection, Engine, inspect, text
 
 from app.database import Base
+from scripts.prepare import prepare
 from scripts.seed import seed
 
 
@@ -40,3 +41,22 @@ def test_migrations_can_be_undone_and_reapplied(engine: Engine, alembic_config: 
     assert "orders" in inspect(engine).get_table_names()
     with engine.begin() as connection:
         seed(connection)  # for the tests that follow
+
+
+def test_prepare_fills_an_empty_database_and_can_run_again(
+    engine: Engine, alembic_config: Config, database_url: str
+) -> None:
+    command.downgrade(alembic_config, "base")
+    for _ in range(2):
+        assert prepare(database_url) == "The database is ready, with 120 restaurants and 3000 dishes."
+    command.check(alembic_config)
+
+
+def test_prepare_leaves_a_newer_database_alone(engine: Engine, database_url: str) -> None:
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE alembic_version SET version_num = '9999'"))
+    try:
+        assert "newer than this code (9999)" in prepare(database_url)
+    finally:
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE alembic_version SET version_num = '0001'"))
