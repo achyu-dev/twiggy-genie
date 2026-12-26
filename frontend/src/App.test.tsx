@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -289,6 +289,62 @@ test('reports a failure and keeps the conversation', async () => {
   answers['DELETE /api/chat'] = () => new Response(null, { status: 204 });
   await user.click(screen.getByRole('button', { name: 'New chat' }));
   expect(await screen.findByText('What are you hungry for?')).toBeInTheDocument();
+});
+
+test('offers dishes that can be chosen once', async () => {
+  const suggestions = [
+    { dish_id: 'D1', name: 'Idli Sambar', price: 286, rating: 4.7, taste: 'Soft and mild' },
+    { dish_id: 'D2', name: 'Masala Dosa', price: 272, rating: 4.8, taste: 'Crisp and filling' },
+  ].map((dish) => ({ ...dish, restaurant_name: 'Chaat Hub 1', eta_minutes: 20 }));
+  answers['GET /api/chat'] = json([
+    { type: 'user', text: 'something light' },
+    { type: 'tool_call', id: 'a', name: 'offer_dishes', arguments: {} },
+    { type: 'tool_result', id: 'a', ok: true, result: { suggestions } },
+    { type: 'text', text: 'Which one would you like?' },
+  ] satisfies ChatEvent[]);
+  answers['POST /api/chat'] = stream({ type: 'text', text: 'Good choice.' });
+  const { user } = await openHome();
+  const dosa = await screen.findByRole('button', { name: /Masala Dosa/ });
+  expect(dosa).toHaveTextContent(
+    'Masala Dosa₹272Crisp and fillingRated 4.8, about 20 min, Chaat Hub 1',
+  );
+  await user.click(dosa);
+  expect(await screen.findByText('Good choice.')).toBeInTheDocument();
+  expect(bodies('POST /api/chat')).toEqual([{ text: 'The Masala Dosa for ₹272 from Chaat Hub 1' }]);
+  expect(screen.getByRole('button', { name: /Idli Sambar/ })).toBeDisabled();
+});
+
+test('a new chat opens at once and waits for a sleeping server', async () => {
+  answers['GET /api/chat'] = json([{ type: 'text', text: 'The old chat.' }]);
+  answers['DELETE /api/chat'] = () => new Response('<html>Bad gateway</html>', { status: 502 });
+  answers['POST /api/chat'] = stream({ type: 'text', text: 'Hello again.' });
+  const { user, message } = await openHome();
+  const newChat = await screen.findByRole('button', { name: 'New chat' });
+  await user.click(screen.getByRole('button', { name: 'Cart' }));
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(newChat);
+    expect(screen.getByRole('button', { name: 'Chat' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.queryByText('The old chat.')).not.toBeInTheDocument();
+    fireEvent.change(message, { target: { value: 'hello' } });
+    fireEvent.keyDown(message, { key: 'Enter' });
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    expect(bodies('POST /api/chat')).toEqual([]); // or it would be deleted with the old chat
+    answers['DELETE /api/chat'] = () => new Response(null, { status: 204 });
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.getByText('Hello again.')).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('the old chat comes back if it cannot be deleted', async () => {
+  answers['GET /api/chat'] = json([{ type: 'text', text: 'The old chat.' }]);
+  answers['DELETE /api/chat'] = refusal(409, 'GENIE_BUSY', 'Genie is still answering.');
+  const { user } = await openHome();
+  await user.click(await screen.findByRole('button', { name: 'New chat' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Genie is still answering.');
+  expect(screen.getByText('The old chat.')).toBeInTheDocument();
 });
 
 test('goes back to the login page when the session has ended', async () => {

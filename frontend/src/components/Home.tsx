@@ -99,7 +99,10 @@ export function Home({ account, onAccount, onLoggedOut }: Props) {
         {chat.events.length > 0 && (
           <button
             disabled={chat.busy}
-            onClick={() => void chat.startOver()}
+            onClick={() => {
+              setTab('chat');
+              chat.startOver();
+            }}
             className="button px-3 font-medium hover:bg-leaf-soft"
           >
             New chat

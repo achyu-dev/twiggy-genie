@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import { rupees, toBlocks, type Block } from '../lib/conversation';
-import type { Order, Preview } from '../lib/types';
+import type { Order, Preview, Suggestion } from '../lib/types';
 import type { Chat as ChatState } from '../lib/useChat';
 import { Lines } from './Lines';
 import { OrderTracker } from './OrderTracker';
@@ -41,6 +41,8 @@ export function Chat({ chat, orders, pending }: Props) {
     void chat.send(text);
   }
 
+  // Dishes can be chosen until the next message
+  const answered = blocks.findLastIndex((block) => block.kind === 'user');
   const last = blocks.at(-1);
   const waiting =
     chat.busy &&
@@ -64,7 +66,12 @@ export function Chat({ chat, orders, pending }: Props) {
         >
           {!chat.loading && blocks.length === 0 && <Welcome onPick={send} />}
           {blocks.map((block, index) => (
-            <BlockView key={index} block={block} orders={orders} />
+            <BlockView
+              key={index}
+              block={block}
+              orders={orders}
+              onChoose={chat.busy || index < answered ? undefined : send}
+            />
           ))}
           {waiting && <p className="animate-breathe text-muted">Genie is thinking…</p>}
           {pending && !chat.busy && (
@@ -113,7 +120,14 @@ function Welcome({ onPick }: { onPick: (text: string) => void }) {
   );
 }
 
-function BlockView({ block, orders }: { block: Block; orders: Order[] }) {
+interface BlockProps {
+  block: Block;
+  orders: Order[];
+  /** Sends the chosen dish. Missing when it is too late to choose. */
+  onChoose: ((text: string) => void) | undefined;
+}
+
+function BlockView({ block, orders, onChoose }: BlockProps) {
   switch (block.kind) {
     case 'user':
       return (
@@ -126,6 +140,8 @@ function BlockView({ block, orders }: { block: Block; orders: Order[] }) {
       return <p className="min-w-0 break-words whitespace-pre-wrap">{block.text}</p>;
     case 'steps':
       return <ToolSteps steps={block.steps} />;
+    case 'choices':
+      return <Choices choices={block.choices} onChoose={onChoose} />;
     case 'preview':
       return <PreviewCard preview={block.preview} />;
     case 'order': {
@@ -146,6 +162,34 @@ function BlockView({ block, orders }: { block: Block; orders: Order[] }) {
         </p>
       );
   }
+}
+
+function Choices({ choices, onChoose }: { choices: Suggestion[] } & Pick<BlockProps, 'onChoose'>) {
+  return (
+    <ul aria-label="Dishes to choose from" className="grid gap-2">
+      {choices.map((dish) => (
+        <li key={dish.dish_id}>
+          <button
+            disabled={!onChoose}
+            onClick={() => {
+              // Names repeat within a restaurant, so the price tells them apart
+              onChoose?.(`The ${dish.name} for ${rupees(dish.price)} from ${dish.restaurant_name}`);
+            }}
+            className="grid w-full gap-0.5 rounded-2xl border border-line bg-card px-4 py-3 text-left enabled:hover:border-leaf enabled:hover:bg-leaf-soft disabled:text-muted"
+          >
+            <span className="flex justify-between gap-4 font-semibold">
+              <span className="min-w-0 break-words">{dish.name}</span>
+              <span>{rupees(dish.price)}</span>
+            </span>
+            <span>{dish.taste}</span>
+            <span className="text-[15px] text-muted">
+              Rated {dish.rating}, about {dish.eta_minutes} min, {dish.restaurant_name}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function PreviewCard({ preview }: { preview: Preview }) {

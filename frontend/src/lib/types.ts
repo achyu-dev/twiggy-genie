@@ -68,6 +68,17 @@ export interface Preview {
   warnings: Problem[];
 }
 
+/** A dish that Genie offers, with facts from the search and Genie's own words on the taste. */
+export interface Suggestion {
+  dish_id: string;
+  name: string;
+  restaurant_name: string;
+  price: number;
+  rating: number;
+  eta_minutes: number;
+  taste: string;
+}
+
 export type OrderStatus =
   'PLACED' | 'ACCEPTED' | 'PREPARING' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
 

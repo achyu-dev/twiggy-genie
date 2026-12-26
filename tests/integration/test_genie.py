@@ -19,7 +19,7 @@ from app.models import Order, Token
 
 pytestmark = pytest.mark.anyio
 
-IDLI, CHICKEN = "D0005", "D0002"  # R001 in Bengaluru. One idli is ₹286.
+IDLI, CHICKEN, DOSA = "D0005", "D0002", "D0001"  # R001 in Bengaluru. One idli is ₹286.
 
 type Call = tuple[str, dict[str, Any]]
 # What the model does next: say something, or use tools. A function decides after reading the conversation.
@@ -150,7 +150,7 @@ async def test_order_after_a_yes(llm: ScriptedLlm, new_user: NewUser, engine: En
     prompt = llm.seen[0][0]["content"]
     assert "Diet: veg" in prompt and "Allergies: peanut" in prompt and "₹700" in prompt
     assert "Wait for the user to say yes" in prompt  # the MCP server's own instructions
-    assert len(llm.tools) == 8
+    assert len(llm.tools) == 9  # the eight that every assistant has, and offer_dishes
 
     llm.script = [place_last_preview(), "Your order is placed."]
     events = await say(user, "yes")
@@ -158,6 +158,25 @@ async def test_order_after_a_yes(llm: ScriptedLlm, new_user: NewUser, engine: En
     assert [order["total"] for order in await orders_of(user)] == [572]
     with Session(engine) as session:
         assert session.scalar(select(func.count()).where(Token.name == "Genie")) == 0  # removed after every message
+
+
+async def test_offers_dishes_to_choose_from(llm: ScriptedLlm, new_user: NewUser) -> None:
+    user = new_user()
+    choices = [{"dish_id": IDLI, "taste": "Soft and mild"}, {"dish_id": DOSA, "taste": "Crisp and hot"}]
+    offer = [("offer_dishes", {"dishes": choices, "question": "Which one would you like?"})]
+    llm.script = [offer, [("get_menu", {"restaurant_id": "R001"})], offer]
+    events = await say(user, "something South Indian")
+    refused, _, offered = results_of(events)
+    assert refused["error"].startswith("UNKNOWN_DISH")  # nothing had been searched yet
+    first = offered["suggestions"][0]
+    assert (first["name"], first["price"], first["taste"]) == ("Idli Sambar", 286, "Soft and mild")
+    assert first["restaurant_name"] == "Chaat Hub 1"
+    assert text_of(events) == "Which one would you like?"  # and the model is not asked for more
+    assert (await user.get("/api/cart")).json()["items"] == []
+
+    llm.script = [[("add_to_cart", {"dish_id": IDLI}), ("preview_order", {})], "Shall I order it?"]
+    await say(user, "the idli")
+    assert llm.seen[-2][-2] == {"role": "assistant", "content": "Which one would you like?"}
 
 
 async def test_no_order_before_the_user_answers(llm: ScriptedLlm, new_user: NewUser) -> None:
