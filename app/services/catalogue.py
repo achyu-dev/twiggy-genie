@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.delivery import travel_minutes
@@ -22,7 +22,7 @@ from app.schemas.catalogue import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from sqlalchemy.orm import Session
 
@@ -36,14 +36,8 @@ def search(session: Session, profile: Profile, filters: SearchFilters) -> Search
     a single definition of the food rules and delivery time, instead of a second copy in SQL.
     """
     statement = select(Restaurant).where(Restaurant.city == profile.city).options(selectinload(Restaurant.dishes))
-    if not filters.include_closed:
-        statement = statement.where(Restaurant.is_open)
-    if filters.cuisine is not None:
-        statement = statement.where(func.lower(Restaurant.cuisine) == filters.cuisine.lower())
-    if filters.min_rating is not None:
-        statement = statement.where(Restaurant.rating >= filters.min_rating)
-
-    dishes = [dish for restaurant in session.scalars(statement) for dish in restaurant.dishes]
+    restaurants = session.scalars(statement).all()
+    dishes = [dish for restaurant in restaurants if fits_place(restaurant, filters) for dish in restaurant.dishes]
     if filters.query is not None:
         dishes = matching_text(dishes, filters.query)
 
@@ -66,7 +60,11 @@ def search(session: Session, profile: Profile, filters: SearchFilters) -> Search
             )
 
     matches.sort(key=restaurant_order(filters.sort_by))
-    return SearchResult(restaurants=matches[: filters.limit], total_restaurants=len(matches))
+    return SearchResult(
+        restaurants=matches[: filters.limit],
+        total_restaurants=len(matches),
+        available_cuisines=available_cuisines(restaurants, profile, filters),
+    )
 
 
 def get_menu(session: Session, profile: Profile, restaurant_id: str) -> Menu:
@@ -122,6 +120,27 @@ def matching_text(dishes: list[Dish], query: str) -> list[Dish]:
         if found := [dish for dish in dishes if matches(name(dish))]:
             return found
     return []
+
+
+def fits_place(restaurant: Restaurant, filters: SearchFilters) -> bool:
+    """Decide whether a restaurant passes the filters that are about restaurants."""
+    return (
+        (restaurant.is_open or filters.include_closed)
+        and (filters.cuisine is None or restaurant.cuisine.lower() == filters.cuisine.lower())
+        and (filters.min_rating is None or float(restaurant.rating) >= filters.min_rating)
+    )
+
+
+def available_cuisines(restaurants: Sequence[Restaurant], profile: Profile, filters: SearchFilters) -> list[str]:
+    """List the cuisines with something safe for the user, so an assistant need not guess what a city has."""
+    avoid = {*profile.allergens, *filters.avoid_allergens}
+    return sorted(
+        {
+            restaurant.cuisine
+            for restaurant in restaurants
+            if restaurant.is_open and any(not dish_problems(dish, profile.diet, avoid) for dish in restaurant.dishes)
+        }
+    )
 
 
 def is_suitable(dish: Dish, travel: int, profile: Profile, filters: SearchFilters) -> bool:

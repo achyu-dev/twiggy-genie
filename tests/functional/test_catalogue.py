@@ -121,7 +121,14 @@ def test_query_finds_dishes_then_restaurants_then_cuisines(
 
 def test_unsafe_dish_is_not_swapped_for_something_unrelated(as_user: AsUser) -> None:
     result = search(as_user(city="Chennai", allergens=("shellfish",)), query="prawn curry")
-    assert result == {"restaurants": [], "total_restaurants": 0}
+    assert (result["restaurants"], result["total_restaurants"]) == ([], 0)
+
+
+def test_available_cuisines_are_those_the_user_can_order(as_user: AsUser) -> None:
+    everything = search(as_user(city="Pune"), query="sushi")["available_cuisines"]
+    assert "Chinese" in everything and "Biryani" not in everything
+    without_soy = search(as_user(diet="veg", city="Pune"), avoid_allergens=["soy"])["available_cuisines"]
+    assert "Chinese" not in without_soy and "Desserts" in without_soy
 
 
 @pytest.mark.parametrize(

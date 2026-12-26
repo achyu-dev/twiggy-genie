@@ -57,7 +57,7 @@ class ScriptedLlm:
             }
             for number, (name, arguments) in enumerate(step(messages) if callable(step) else step)
         ]
-        yield Completion({"role": "assistant", "content": None, "tool_calls": calls}, 100, 10)
+        yield Completion({"role": "assistant", "content": "Let me use a tool.", "tool_calls": calls}, 100, 10)
 
 
 @pytest.fixture(scope="module")
@@ -223,7 +223,7 @@ async def test_conversation_is_remembered_until_cleared(llm: ScriptedLlm, new_us
     llm.script = [[("view_cart", {})], "Make what two?"]
     await say(asha, "make it two")
     history = (await asha.get("/api/chat")).json()
-    assert [event["type"] for event in history] == ["user", "tool_call", "tool_result", "text"]
+    assert [event["type"] for event in history] == ["user", "tool_call", "tool_result", "text"]  # without the note
     assert history[0]["text"] == "make it two" and history[-1]["text"] == "Make what two?"
     assert (await ravi.get("/api/chat")).json() == []
 
