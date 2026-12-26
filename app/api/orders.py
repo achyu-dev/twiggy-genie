@@ -8,13 +8,21 @@ from pydantic import TypeAdapter
 
 from app.api.deps import Customer, SessionDep
 from app.api.streaming import STREAM, stream
+from app.meals import india_now, meal_at
 from app.order_feed import OrderFeed
+from app.schemas.memory import Suggestions
 from app.schemas.orders import CartInfo, OrderInfo, PlaceOrder, Preview, SetQuantity
-from app.services import carts, orders
+from app.services import carts, memory, orders
 
 router = APIRouter(prefix="/api")
 
 ORDER_LIST = TypeAdapter(list[OrderInfo])
+
+
+@router.get("/suggestions", tags=["Genie"])
+def suggest(customer: Customer, session: SessionDep) -> Suggestions:
+    """Suggest your usual order, and dishes that fit the time of day in India."""
+    return memory.suggest(session, customer, meal_at(india_now()))
 
 
 @router.get("/cart", tags=["cart"])
@@ -72,6 +80,12 @@ async def watch_orders(request: Request, customer: Customer) -> StreamingRespons
 def track_order(order_id: uuid.UUID, customer: Customer, session: SessionDep) -> OrderInfo:
     """See where an order is."""
     return orders.get_order(session, customer, order_id)
+
+
+@router.post("/orders/{order_id}/reorder", tags=["orders"])
+def reorder(order_id: uuid.UUID, customer: Customer, session: SessionDep) -> CartInfo:
+    """Replace your cart with the dishes of an earlier order. Preview it to order it."""
+    return orders.reorder(session, customer, order_id)
 
 
 @router.post("/orders/{order_id}/cancel", tags=["orders"])

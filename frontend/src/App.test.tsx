@@ -97,6 +97,7 @@ beforeEach(() => {
     'GET /api/chat': json([]),
     'GET /api/cart': json(EMPTY),
     'GET /api/orders': json([]),
+    'GET /api/suggestions': json({ meal: 'lunch', dishes: ['Veg Thali'], usual: null }),
   };
   sent = [];
   FakeEventSource.open = [];
@@ -282,9 +283,9 @@ test('shows what each tool did, with the details one click away', async () => {
 test('reports a failure and keeps the conversation', async () => {
   answers['POST /api/chat'] = refusal(429, 'TOO_MANY_REQUESTS', 'Try again in 20 seconds.');
   const { user } = await openHome();
-  await user.click(screen.getByRole('button', { name: 'Biryani for two' }));
+  await user.click(await screen.findByRole('button', { name: 'Veg Thali for lunch' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 20 seconds.');
-  expect(within(screen.getByRole('log')).getByText('Biryani for two')).toBeInTheDocument();
+  expect(within(screen.getByRole('log')).getByText('Veg Thali for lunch')).toBeInTheDocument();
 
   answers['DELETE /api/chat'] = () => new Response(null, { status: 204 });
   await user.click(screen.getByRole('button', { name: 'New chat' }));
@@ -393,4 +394,128 @@ test('logs out', async () => {
   await user.click(screen.getByRole('button', { name: 'Profile' }));
   await user.click(screen.getByRole('button', { name: 'Log out' }));
   expect(await screen.findByText('Welcome back')).toBeInTheDocument();
+});
+
+const USUAL = { order_id: 'o1', restaurant_name: 'Chaat Hub 1', items: ITEMS, total: 286 };
+const AGAIN = 'I want to order this again. It is in my cart';
+
+test('orders the usual again, starting with a preview', async () => {
+  answers['GET /api/suggestions'] = json({ meal: 'dinner', dishes: [], usual: USUAL });
+  answers['POST /api/orders/o1/reorder'] = json(FULL);
+  answers['POST /api/chat'] = () => {
+    answers['GET /api/cart'] = json(FULL);
+    return new Response(events(...PREVIEWED));
+  };
+  const { user } = await openHome();
+  const usual = await screen.findByRole('region', { name: 'Your usual' });
+  expect(usual).toHaveTextContent('Your usual from Chaat Hub 11 × Idli Sambar, ₹286');
+  await user.dblClick(within(usual).getByRole('button', { name: 'Order again' }));
+  expect(await screen.findByRole('button', { name: 'Yes, order for ₹286' })).toBeInTheDocument();
+  expect(bodies('POST /api/orders/o1/reorder')).toHaveLength(1);
+  expect(bodies('POST /api/chat')).toEqual([{ text: AGAIN }]);
+});
+
+test('asks before a past order replaces the cart, and says why it cannot be ordered', async () => {
+  answers['GET /api/cart'] = json(FULL);
+  answers['GET /api/orders'] = json([order('DELIVERED')]);
+  answers['POST /api/orders/o1/reorder'] = refusal(409, 'RESTAURANT_CLOSED', 'It is closed.');
+  const { user } = await openHome();
+  await user.click(await screen.findByText('Past orders'));
+  await user.click(screen.getByRole('button', { name: 'Order again' }));
+  expect(bodies('POST /api/orders/o1/reorder')).toEqual([]);
+  await user.click(screen.getByRole('button', { name: 'Replace your cart?' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('It is closed.');
+  expect(screen.getByRole('button', { name: /^Cart/ })).toHaveAttribute('aria-current', 'true');
+  expect(bodies('POST /api/chat')).toEqual([]);
+});
+
+test('still has ideas when suggestions cannot be loaded', async () => {
+  answers['GET /api/suggestions'] = refusal(500, 'FAILED', 'Something went wrong.');
+  await openHome();
+  expect(await screen.findByRole('button', { name: /spicy/ })).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+class FakeRecognition {
+  static latest: FakeRecognition;
+  lang = '';
+  interimResults = false;
+  onresult?: (event: { results: { transcript: string }[][] }) => void;
+  onerror?: (event: { error: string }) => void;
+  onend?: () => void;
+  start = vi.fn();
+  abort = vi.fn(() => this.onend?.());
+  stop = vi.fn(() => this.onend?.());
+  constructor() {
+    FakeRecognition.latest = this;
+  }
+  hear(...parts: string[]) {
+    act(() => this.onresult?.({ results: parts.map((transcript) => [{ transcript }]) }));
+  }
+}
+
+class FakeUtterance {
+  lang = '';
+  onend?: () => void;
+  constructor(readonly text: string) {}
+}
+
+function withVoice() {
+  localStorage.clear();
+  const speak = vi.fn<(speech: FakeUtterance) => void>();
+  vi.stubGlobal('SpeechRecognition', FakeRecognition);
+  vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
+  vi.stubGlobal('speechSynthesis', { speak, cancel: vi.fn() });
+  return () => speak.mock.calls.map(([speech]) => speech).filter(({ text }) => text !== '');
+}
+
+test('listens in Hinglish and reads the answer aloud', async () => {
+  const said = withVoice();
+  answers['POST /api/chat'] = stream({ type: 'text', text: 'Yeh dosa ₹1,286 ka hai.' });
+  const { user } = await openHome();
+  await user.click(screen.getByRole('button', { name: 'Speak to Genie' }));
+  expect(FakeRecognition.latest.lang).toBe('en-IN');
+  await user.click(screen.getByRole('button', { name: 'हिंदी' }));
+  expect(FakeRecognition.latest.lang).toBe('hi-IN');
+  FakeRecognition.latest.hear('kuch teekha', ' khilao');
+  expect(screen.getByText('kuch teekha khilao')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Done' }));
+
+  await waitFor(() => {
+    expect(said().map(({ text }) => text)).toEqual(['Yeh dosa 1286 rupees ka hai.']);
+  });
+  expect(said()[0]?.lang).toBe('hi-IN');
+  expect(bodies('POST /api/chat')).toEqual([{ text: 'kuch teekha khilao' }]);
+  expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+  act(() => said()[0]?.onend?.());
+  expect(screen.getByRole('button', { name: 'Speak to Genie' })).toBeInTheDocument();
+});
+
+test('stays silent when the user types', async () => {
+  const said = withVoice();
+  answers['POST /api/chat'] = stream({ type: 'text', text: 'Hello.' });
+  const { user, message } = await openHome();
+  await user.type(message, 'hi{Enter}');
+  expect(await screen.findByText('Hello.')).toBeInTheDocument();
+  expect(said()).toEqual([]);
+});
+
+test('sends nothing when speaking is cancelled or the microphone is blocked', async () => {
+  withVoice();
+  const { user } = await openHome();
+  await user.click(screen.getByRole('button', { name: 'Speak to Genie' }));
+  FakeRecognition.latest.hear('order everything');
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  await user.click(screen.getByRole('button', { name: 'Speak to Genie' }));
+  act(() => {
+    FakeRecognition.latest.onerror?.({ error: 'not-allowed' });
+    FakeRecognition.latest.onend?.();
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent('Allow the microphone');
+  expect(bodies('POST /api/chat')).toEqual([]);
+});
+
+test('hides the microphone when the browser cannot listen', async () => {
+  await openHome();
+  expect(screen.queryByRole('button', { name: 'Speak to Genie' })).not.toBeInTheDocument();
 });

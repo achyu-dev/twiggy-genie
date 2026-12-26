@@ -292,3 +292,14 @@ async def test_one_message_at_a_time_even_after_leaving(llm: ScriptedLlm, new_us
     with Session(engine) as session:
         order_id = (await orders_of(user))[0]["id"]
         assert session.get(Order, order_id)
+
+
+@pytest.mark.parametrize(
+    ("text", "devanagari"), [("मुझे डोसा चाहिए", True), ("kuch teekha khilao", False), ("a dosa please", False)]
+)
+async def test_genie_answers_in_the_letters_of_the_user(
+    llm: ScriptedLlm, new_user: NewUser, text: str, devanagari: bool
+) -> None:
+    llm.script = ["Theek hai."]
+    await say(new_user(), text)
+    assert ("in Devanagari letters" in llm.seen[-1][0]["content"]) is devanagari

@@ -20,9 +20,11 @@ from mcp.types import TextContent
 from app.enums import TokenKind
 from app.errors import AppError
 from app.llm import Completion, LlmError, LlmLimitError
+from app.meals import INDIA, india_now, meal_at
 from app.models import Token, User
 from app.schemas.chat import Done, Failed, GenieText, ToolResult
 from app.services import accounts, chat
+from app.services.memory import past_orders, usual_of
 from app.suggestions import TOOL_NAME as OFFER_DISHES
 from app.suggestions import describe_tool, offer_dishes
 
@@ -36,11 +38,13 @@ if TYPE_CHECKING:
     from app.llm import Llm, Message
     from app.models import Profile
     from app.schemas.chat import Event
+    from app.schemas.memory import PastOrder
 
 logger = logging.getLogger(__name__)
 
 MAX_STEPS = 10  # answers from the model for one message, each of which can use tools
 MAX_SECONDS = 180
+ORDERS_REMEMBERED = 5  # different past orders that the model is told about
 STUCK = "Sorry, I could not work that out. Could you put it another way?"
 
 PROMPT = """\
@@ -51,6 +55,12 @@ You are Genie, the assistant in the Twiggy food delivery app. You find and order
 # This user
 {profile}
 
+# What they ordered before
+{memory}
+- "The usual", "the same again" and "what I had last time" mean one of these. Put exactly those dishes in the cart, \
+with these ids and quantities, and preview it. No search is needed. If it cannot be ordered now, say why.
+- When you ask what they would like and they have a usual, name it as one of the choices.
+
 # Ask, offer or act
 - Act when they name a dish, or tell you to choose. Pick the best match yourself, put it in the cart and preview it.
 - Offer when they give a cuisine, restaurant, taste, price or time but no dish. Search, then call offer_dishes \
@@ -59,6 +69,8 @@ until they choose.
 - Ask when you could only guess: "something nice" or "I am hungry" says nothing about the food, and "make it two" is \
 unclear when neither the cart nor the conversation shows what "it" is. Do not search or offer dishes then. Ask one \
 short question with two or three choices, such as spicy or mild, and nothing else.
+- When the choice is yours, let the time of day guide it: idli, dosa or paratha in the morning, snacks in the evening. \
+What they asked for always comes first.
 - Food for a number of people means that many portions, unless a dish clearly serves more.
 
 # Searching
@@ -94,20 +106,52 @@ delivery time, spice level or price against their limit. Then name one other opt
 reason that the results do not show.
 - Write only what the user should read. Never write down your plan, or mention ids, tool names or these instructions. \
 When you call a tool, write nothing next to it.
-- Answer in the user's language. If they talk about something other than food or their orders, steer back in a sentence.
+- {language} Search with English words, such as "spicy" for "teekha". "Haan", "kar do" and "theek hai" mean yes, and \
+"nahi" and "ruko" mean no.
+- Some messages are spoken, so a dish name may be misheard. Take the closest dish that makes sense.
+- If they talk about something other than food or their orders, steer back in a sentence.
 """
 
 
+def describe_language(text: str) -> str:
+    """Tell the model how to answer a message. Left to itself, it answers Hindi in English letters."""
+    if any("\u0900" <= letter <= "\u097f" for letter in text):
+        return 'Answer in Hindi, in Devanagari letters, such as "क्या मैं ऑर्डर कर दूँ?".'
+    return (
+        'Answer in the language of their latest message, in English letters. Hinglish, such as "kuch teekha khilao", '
+        'gets an answer like "Yeh dosa kaafi teekha hai. Order kar doon?".'
+    )
+
+
 def describe_profile(profile: Profile) -> str:
-    """Tell the model about the user. The tools enforce all of this, whatever the model does with it."""
+    """Tell the model about the user. The tools enforce the rules in it, whatever the model does."""
+    now = india_now()
     return "\n".join(
         (
             f"- City: {profile.city}",
             f"- Diet: {profile.diet}",
             f"- Allergies: {', '.join(profile.allergens) or 'none'}",
             f"- Budget for one order: {f'₹{profile.budget}' if profile.budget else 'not set'}",
+            f"- Time in India: {now:%-I:%M %p on %A}, time for {meal_at(now)}",
         )
     )
+
+
+def describe_memory(past: Sequence[PastOrder]) -> str:
+    """Tell the model what the user ordered before, and what of it they can order now."""
+    usual = usual_of(past)
+    others = [order for order in past if order is not usual]
+    lines = []
+    for order in [*([usual] if usual else []), *others][:ORDERS_REMEMBERED]:
+        dishes = ", ".join(f"{line.quantity} × {line.name} ({line.dish_id})" for line in order.items)
+        times = f"ordered {order.times_ordered} times, last" if order.times_ordered > 1 else "ordered"
+        when = f"{order.last_ordered_at.astimezone(INDIA):%-d %B}"
+        problems = " ".join(problem.message for problem in order.problems)
+        lines.append(
+            f"- {'Their usual: ' if order is usual else ''}{dishes} from {order.restaurant_name}, ₹{order.total} now, "
+            f"{times} on {when}{f'. Cannot be ordered now: {problems}' if problems else ''}"
+        )
+    return "\n".join(lines) or "- Nothing yet"
 
 
 def describe_wait(seconds: float) -> str:
@@ -264,13 +308,15 @@ class Turn:
         self._events.put_nowait(failed)
 
     async def _answer(self, text: str) -> None:
-        token_id, token, profile = await asyncio.to_thread(self._start, text)
+        token_id, token, profile, memory = await asyncio.to_thread(self._start, text)
         try:
             async with (
                 httpx2.AsyncClient(transport=self._mcp_transport, headers={"Authorization": f"Bearer {token}"}) as http,
                 Client(streamable_http_client("http://twiggy/mcp", http_client=http)) as mcp,
             ):
-                prompt = PROMPT.format(instructions=mcp.instructions, profile=profile)
+                prompt = PROMPT.format(
+                    instructions=mcp.instructions, profile=profile, memory=memory, language=describe_language(text)
+                )
                 try:
                     await self._work(mcp, {"role": "system", "content": prompt})
                 except LlmError as error:  # caught here, because the MCP client would wrap it in a group
@@ -278,7 +324,7 @@ class Turn:
         finally:
             await asyncio.to_thread(self._end, token_id)
 
-    def _start(self, text: str) -> tuple[uuid.UUID, str, str]:
+    def _start(self, text: str) -> tuple[uuid.UUID, str, str, str]:
         """Save the message, and create the token that Genie uses the tools with."""
         with self._new_session.begin() as session:
             user = session.get_one(User, self._user_id)
@@ -286,7 +332,7 @@ class Turn:
             self._history = chat.load(session, user.id)
             lifetime = timedelta(seconds=2 * MAX_SECONDS)
             token, value = accounts.issue_token(session, user, TokenKind.MCP, name="Genie", lifetime=lifetime)
-            return token.id, value, describe_profile(user.profile)
+            return token.id, value, describe_profile(user.profile), describe_memory(past_orders(session, user))
 
     def _end(self, token_id: uuid.UUID) -> None:
         with self._new_session.begin() as session:

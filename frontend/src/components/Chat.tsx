@@ -1,29 +1,40 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { rupees, toBlocks, type Block } from '../lib/conversation';
 import type { Order, Preview, Suggestion } from '../lib/types';
 import type { Chat as ChatState } from '../lib/useChat';
+import { toSpeech, useVoice } from '../lib/useVoice';
+import { Composer } from './Composer';
 import { Lines } from './Lines';
 import { OrderTracker } from './OrderTracker';
 import { ToolSteps } from './ToolSteps';
-
-const IDEAS = [
-  'Something spicy under ₹300',
-  'A light lunch within 30 minutes',
-  'Biryani for two',
-  'A dessert under ₹150',
-];
+import { Welcome } from './Welcome';
 
 interface Props {
   chat: ChatState;
   orders: Order[];
   pending: Preview | null;
+  cartIsEmpty: boolean;
+  onReorder: (orderId: string) => void;
 }
 
-export function Chat({ chat, orders, pending }: Props) {
+export function Chat({ chat, orders, pending, cartIsEmpty, onReorder }: Props) {
   const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const blocks = toBlocks(chat.events);
+
+  // Someone who speaks also wants to hear the answer
+  const spoken = useRef(false);
+  const voice = useVoice((text) => {
+    send(text);
+    spoken.current = true;
+  });
+  useEffect(() => {
+    if (!chat.busy && spoken.current) {
+      spoken.current = false;
+      voice.speak(toSpeech(blocks));
+    }
+  });
 
   // Follow the conversation, unless the reader has scrolled up
   useEffect(() => {
@@ -34,6 +45,8 @@ export function Chat({ chat, orders, pending }: Props) {
 
   function send(text: string) {
     atEnd.current = true;
+    spoken.current = false;
+    voice.quiet();
     // The button that was pressed may disappear, and the keyboard focus with it
     if (document.activeElement instanceof HTMLButtonElement) {
       list.current?.focus();
@@ -64,7 +77,9 @@ export function Chat({ chat, orders, pending }: Props) {
           aria-busy={chat.busy}
           className="mx-auto flex min-h-full max-w-2xl flex-col gap-4 px-4 py-6 sm:px-6"
         >
-          {!chat.loading && blocks.length === 0 && <Welcome onPick={send} />}
+          {!chat.loading && blocks.length === 0 && (
+            <Welcome cartIsEmpty={cartIsEmpty} onPick={send} onReorder={onReorder} />
+          )}
           {blocks.map((block, index) => (
             <BlockView
               key={index}
@@ -86,37 +101,8 @@ export function Chat({ chat, orders, pending }: Props) {
           )}
         </div>
       </div>
-      <Composer busy={chat.busy || chat.loading} onSend={send} />
+      <Composer busy={chat.busy || chat.loading} voice={voice} onSend={send} />
     </section>
-  );
-}
-
-function Welcome({ onPick }: { onPick: (text: string) => void }) {
-  return (
-    <div className="my-auto grid gap-5">
-      <div>
-        <h1 className="text-3xl leading-tight font-semibold sm:text-4xl">
-          What are you hungry for?
-        </h1>
-        <p className="mt-2 max-w-prose text-lg text-muted">
-          Tell Genie in your own words. Nothing is ordered until you say yes.
-        </p>
-      </div>
-      <ul className="flex flex-wrap gap-2">
-        {IDEAS.map((idea) => (
-          <li key={idea}>
-            <button
-              onClick={() => {
-                onPick(idea);
-              }}
-              className="button button-quiet font-normal"
-            >
-              {idea}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -209,51 +195,5 @@ function PreviewCard({ preview }: { preview: Preview }) {
         </p>
       ))}
     </article>
-  );
-}
-
-function Composer({ busy, onSend }: { busy: boolean; onSend: (text: string) => void }) {
-  const [text, setText] = useState('');
-  const ready = !busy && text.trim() !== '';
-
-  function send() {
-    if (ready) {
-      onSend(text.trim());
-      setText('');
-    }
-  }
-
-  function sendOnEnter(event: KeyboardEvent) {
-    // While composing, as in Hindi keyboards, Enter picks a suggestion
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      send();
-    }
-  }
-
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        send();
-      }}
-      className="mx-auto flex w-full max-w-2xl items-end gap-2 px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6"
-    >
-      <textarea
-        aria-label="Message to Genie"
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value);
-        }}
-        onKeyDown={sendOnEnter}
-        rows={1}
-        maxLength={1000}
-        placeholder="Tell Genie what you want"
-        className="field field-sizing-content max-h-40 resize-none"
-      />
-      <button disabled={!ready} className="button button-main">
-        Send
-      </button>
-    </form>
   );
 }

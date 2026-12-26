@@ -1,4 +1,4 @@
-import type { Account, Cart, ChatEvent, Order, Profile } from './types';
+import type { Account, Cart, ChatEvent, Order, Profile, Suggestions } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -69,6 +69,9 @@ export const api = {
 
   orders: () => get<Order[]>('/api/orders'),
   cancelOrder: (id: string) => change<Order>('POST', `/api/orders/${id}/cancel`),
+
+  reorder: (id: string) => change<Cart>('POST', `/api/orders/${id}/reorder`),
+  suggestions: () => get<Suggestions>('/api/suggestions'),
 
   conversation: () => get<ChatEvent[]>('/api/chat'),
   startOver: () => send('DELETE', '/api/chat'),

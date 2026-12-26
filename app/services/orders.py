@@ -21,9 +21,11 @@ from app.services.carts import (
     cart_eta,
     cart_lines,
     cart_problems,
+    empty,
     lock_cart,
     refuse_if_any,
     save_change,
+    set_quantity,
     void_confirmations,
 )
 
@@ -34,6 +36,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from app.models import Cart
+    from app.schemas.orders import CartInfo
 
 CONFIRMATION_LIFETIME = timedelta(minutes=10)
 ORDERS_LISTED = 20
@@ -227,6 +230,19 @@ def cancel(session: Session, user: User, order_id: uuid.UUID) -> OrderInfo:
     note_change(session, order)
     session.flush()
     return describe_order(session, order)
+
+
+def reorder(session: Session, user: User, order_id: uuid.UUID) -> CartInfo:
+    """Replace the cart with the dishes of an earlier order, at today's prices. It still needs a preview and a yes.
+
+    Raises:
+        AppError: ORDER_NOT_FOUND, or a food rule's code if any dish cannot be ordered now. The cart stays as it was.
+    """
+    order = own_order(session, user, order_id)
+    empty(session, user)
+    for item in order.items:
+        cart = set_quantity(session, user, item.dish_id, item.quantity)
+    return cart
 
 
 def note_change(session: Session, order: Order) -> None:

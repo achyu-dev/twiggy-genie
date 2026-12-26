@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError, api, explain } from '../lib/api';
 import { pendingPreview, toBlocks } from '../lib/conversation';
@@ -21,6 +21,7 @@ export function Home({ account, onAccount, onLoggedOut }: Props) {
   const [problem, setProblem] = useState('');
   const [tab, setTab] = useState<'chat' | 'cart'>('chat');
   const [editing, setEditing] = useState(false);
+  const reordering = useRef(false);
   const now = useNow();
   const { orders, refresh: refreshOrders } = useOrders();
 
@@ -84,6 +85,25 @@ export function Home({ account, onAccount, onLoggedOut }: Props) {
     void chat.send('I want to order what is in my cart');
   }
 
+  function reorder(orderId: string) {
+    if (reordering.current) {
+      return;
+    }
+    reordering.current = true;
+    void attempt(async () => {
+      try {
+        setCart(await api.reorder(orderId));
+      } catch (error) {
+        setTab('cart'); // where the problem is shown
+        throw error;
+      } finally {
+        reordering.current = false;
+      }
+      setTab('chat');
+      void chat.send('I want to order this again. It is in my cart');
+    });
+  }
+
   function logOut() {
     void attempt(async () => {
       await api.logOut();
@@ -136,7 +156,13 @@ export function Home({ account, onAccount, onLoggedOut }: Props) {
 
       <div className="flex min-h-0 flex-1">
         <main className={`min-w-0 flex-1 flex-col lg:flex ${tab === 'chat' ? 'flex' : 'hidden'}`}>
-          <Chat chat={chat} orders={orders} pending={pending} />
+          <Chat
+            chat={chat}
+            orders={orders}
+            pending={pending}
+            cartIsEmpty={dishes === 0}
+            onReorder={reorder}
+          />
         </main>
         <aside
           aria-label="Cart and orders"
@@ -151,6 +177,7 @@ export function Home({ account, onAccount, onLoggedOut }: Props) {
             onQuantity={setQuantity}
             onOrder={orderCart}
             onCancel={cancel}
+            onReorder={reorder}
           />
         </aside>
       </div>
