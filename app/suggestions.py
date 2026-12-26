@@ -38,7 +38,10 @@ class Offer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     dishes: list[Choice] = Field(min_length=2, max_length=3, description="Different kinds of dishes, best first")
-    question: ShortText = Field(description="One short sentence that asks which one they want")
+    question: ShortText = Field(
+        description="One short sentence that asks which one they want. If what they asked for is not available, or not "
+        "safe for them, say that and why first"
+    )
 
 
 class Suggestion(BaseModel):

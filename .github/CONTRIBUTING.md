@@ -63,6 +63,15 @@ Commit messages and PR titles follow [Conventional Commits](https://www.conventi
 
 CI runs the same checks and also builds the Docker image. A PR can be merged once `Greenlight` passes.
 
+### Evals and trap tests
+
+The evals use a real language model, so they run on demand and not in CI. [evals/README.md](../evals/README.md) explains both.
+
+| What                                           | Command                                              |
+| ---------------------------------------------- | ---------------------------------------------------- |
+| How well Genie orders, with the real model     | `uv run python -m evals.run`                         |
+| Attempts to trick `/mcp`, on a running service | `uv run python -m evals.traps http://localhost:8000` |
+
 ## Good to know
 
 - Files in `data/` are the provided dataset. Do not edit or reformat them.

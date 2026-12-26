@@ -107,6 +107,9 @@ class SearchResult(BaseModel):
 
     restaurants: list[RestaurantMatch]
     total_restaurants: int = Field(description="How many matched, including any not listed")
+    available_cuisines: list[str] = Field(
+        description="Every cuisine this user can order now, whatever the filters. What is missing here is not available"
+    )
 
 
 class MenuItem(DishInfo):

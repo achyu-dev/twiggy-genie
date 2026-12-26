@@ -56,6 +56,13 @@ async def test_text_is_passed_on_in_pieces() -> None:
     assert (body["model"], body["stream"], body["reasoning_effort"]) == ("a-model", True, "medium")
 
 
+async def test_thinking_counts_as_output() -> None:
+    usage = {"choices": [], "usage": {"prompt_tokens": 37, "completion_tokens": 12, "total_tokens": 489}}
+    *_, done = await ask(lambda _: sse(HELLO, usage, "[DONE]"))
+    assert isinstance(done, Completion)
+    assert (done.input_tokens, done.output_tokens) == (37, 452)
+
+
 async def test_parallel_calls_with_one_index_and_a_signature() -> None:
     signature = {"google": {"thought_signature": "abc"}}
     first = {"index": 0, "id": "a", "function": {"name": "view_cart", "arguments": ""}, "extra_content": signature}

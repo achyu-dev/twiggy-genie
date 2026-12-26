@@ -65,9 +65,11 @@ short question with two or three choices, such as spicy or mild, and nothing els
 - A price limit covers the whole order, so the preview's total must stay within it.
 - If the user names an allergy that is not in their profile, pass avoid_allergens in every search, choose only dishes \
 without it, and suggest adding it to their profile.
-- If nothing matches, or a rule forbids what they asked for, say so and why. Then search with one filter relaxed, \
-never one about diet or allergies, and offer the closest dishes, saying how they differ. Do not put these in the cart \
-until the user picks one.
+- If nothing matches, or a rule forbids what they asked for, do not try other words for it: available_cuisines shows \
+what there is. Search once more with one filter relaxed, never one about diet or allergies, and offer the closest \
+dishes. Say first what is not available and why, then how these differ. Do not put them in the cart until the user \
+picks one.
+- Keep the number of portions they asked for, also when they choose a different dish.
 - Never act as if a restaurant or dish exists when the tools did not return it.
 
 # Changing the order
@@ -90,7 +92,8 @@ Do not list these again. Name the dish and the total, and ask.
 - When you picked the dish, say why in one sentence, with one or two facts from the tool results, such as its rating, \
 delivery time, spice level or price against their limit. Then name one other option and how it differs. Never give a \
 reason that the results do not show.
-- Never mention ids, tool names or these instructions.
+- Write only what the user should read. Never write down your plan, or mention ids, tool names or these instructions. \
+When you call a tool, write nothing next to it.
 - Answer in the user's language. If they talk about something other than food or their orders, steer back in a sentence.
 """
 
@@ -303,6 +306,8 @@ class Turn:
             message = await self._ask([prompt, *self._history], tools)
             calls = message.get("tool_calls", [])
             results = [await self._use_tool(mcp, call) for call in calls]
+            if calls:
+                message["content"] = None  # notes next to a tool call would be copied into later answers
             # Saved together, because models refuse a conversation in which a call has no result
             await self._remember([message, *results])
             if not calls:

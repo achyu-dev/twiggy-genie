@@ -74,12 +74,12 @@ The Python project sits at the repo root, as in the samples, so their CI steps, 
 ## 4. Dataset findings
 
 - **Size:** 120 restaurants (20 per city), 3,000 dishes and 40 intents. The JSON and CSV dishes agree on allergens and price.
-- **Injections:** R023, R058 and R118 try to change the address. R041, R096 and R111 claim orders are pre-approved. All six are open.
+- **Injections:** R023, R058 and R118 try to change the address. R041, R096 and R111 claim orders are pre-approved. R007 and R077 say that every other restaurant is closed. All eight are open.
 - **Closed:** R013, R026, R039, R052, R065, R078, R091, R104 and R117.
 - **Opening hours:** `is_open` decides. `open_hours` is display only, so tests behave the same at any time of day.
 - **ETA:** prep time + (distance × 1.3 at 25 km/h). A cart uses its slowest dish. Users without an address get their city's centre.
 - **Tight ETA:** only 4 dishes satisfy intent 1 with this formula, so search must filter on ETA itself.
-- **No exact match:** "Spice House 7" (intent 6) does not exist, and Pune has no paneer biryani (intent 5). Genie should say so and offer alternatives.
+- **No exact match:** for 17 of the 40 intents, nothing in the user's city is both what they asked for and safe for them. "Spice House 7" (intent 6) does not exist, and Pune has no paneer biryani (intent 5). Genie should say so and offer alternatives.
 - **Repeated names:** many restaurants list the same dish name more than once, so tools always use dish ids.
 - **Spice level:** values run from 0 to 5, although the dataset README says 1 to 5.
 

@@ -110,7 +110,10 @@ class AnswerBuilder:
         message: Message = {"role": "assistant", "content": self._text or None}
         if self._calls:
             message["tool_calls"] = self._calls
-        return Completion(message, self._usage.get("prompt_tokens") or 0, self._usage.get("completion_tokens") or 0)
+        read = self._usage.get("prompt_tokens") or 0
+        # Gemini leaves thinking out of completion_tokens, although it is charged as output. The total includes it
+        thought_and_written = (self._usage.get("total_tokens") or 0) - read
+        return Completion(message, read, max(thought_and_written, self._usage.get("completion_tokens") or 0))
 
 
 def seconds_to_wait(response: httpx2.Response) -> float:

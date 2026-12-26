@@ -1,6 +1,6 @@
 [project]
 name = "twiggy-genie"
-version = "0.10.0"
+version = "0.11.0"
 description = "Order food from any AI assistant, over MCP."
 readme = "README.md"
 requires-python = ">=3.14"
@@ -39,7 +39,7 @@ prepend_sys_path = ["."]
 file_template = "%%(rev)s_%%(slug)s"
 
 [tool.coverage.run]
-source = ["app", "scripts", ".github/scripts"]
+source = ["app", "evals", "scripts", ".github/scripts"]
 branch = true
 
 [tool.coverage.report]
@@ -53,7 +53,7 @@ testpaths = ["tests"]
 
 [tool.mypy]
 strict = true
-files = ["app", "migrations", "scripts", "tests", ".github/scripts"]
+files = ["app", "evals", "migrations", "scripts", "tests", ".github/scripts"]
 plugins = ["pydantic.mypy"]
 
 [tool.ruff]
