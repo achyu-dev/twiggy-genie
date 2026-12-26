@@ -190,6 +190,8 @@ One issue, one branch, one PR, in this order.
 ### 13. Order memory and bonuses (G2)
 
 - [ ] "Your usual" suggestions from past orders, checked against the current profile
+- [ ] A Reorder button on past orders, which fills the cart and shows a new preview
+- [ ] Suggestions that fit the time of day, such as breakfast in the morning
 - [ ] Hinglish and voice ordering
 - [ ] Group orders from a shared link, if time allows
 

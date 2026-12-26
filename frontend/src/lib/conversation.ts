@@ -1,4 +1,13 @@
-import type { Cart, ChatEvent, Json, Order, Preview, ToolCall, ToolResult } from './types';
+import type {
+  Cart,
+  ChatEvent,
+  Json,
+  Order,
+  Preview,
+  Suggestion,
+  ToolCall,
+  ToolResult,
+} from './types';
 
 export interface Step {
   call: ToolCall;
@@ -10,6 +19,7 @@ export type Block =
   | { kind: 'user'; text: string }
   | { kind: 'genie'; text: string }
   | { kind: 'steps'; steps: Step[] }
+  | { kind: 'choices'; choices: Suggestion[] }
   | { kind: 'preview'; preview: Preview }
   | { kind: 'order'; order: Order }
   | { kind: 'error'; message: string };
@@ -51,6 +61,8 @@ export function toBlocks(events: ChatEvent[]): Block[] {
         blocks.push({ kind: 'preview', preview: event.result as unknown as Preview });
       } else if (event.ok && tool === 'place_order') {
         blocks.push({ kind: 'order', order: event.result as unknown as Order });
+      } else if (event.ok && tool === 'offer_dishes') {
+        blocks.push({ kind: 'choices', choices: event.result.suggestions as Suggestion[] });
       }
     } else if (event.type === 'user') {
       blocks.push({ kind: 'user', text: event.text });
@@ -116,6 +128,8 @@ export function describeCall({ call, result }: Step): string {
       return 'Preview the order';
     case 'place_order':
       return 'Place the order';
+    case 'offer_dishes':
+      return 'Pick a few to choose from';
     case 'track_order':
       return 'Check the order';
     case 'cancel_order':
@@ -141,6 +155,8 @@ export function describeResult({ call, result }: Step): string {
     }
     case 'get_menu':
       return (answer as { restaurant: { name: string } }).restaurant.name;
+    case 'offer_dishes':
+      return `${String((answer.suggestions as Suggestion[]).length)} dishes`;
     default:
       return typeof answer.total === 'number' && answer.total > 0 ? rupees(answer.total) : 'Done';
   }

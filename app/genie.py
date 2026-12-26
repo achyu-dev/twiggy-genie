@@ -1,7 +1,8 @@
 """Genie, the web app's own agent.
 
 It uses the same tools as any other assistant, through /mcp and with a token for the user it is talking to.
-The one thing it adds is a rule in code: an order needs the user's answer to the preview they were shown.
+It adds two things of its own: a rule in code that an order needs the user's answer to the preview they were shown,
+and a tool that offers a few dishes as buttons.
 """
 
 import asyncio
@@ -22,6 +23,8 @@ from app.llm import Completion, LlmError, LlmLimitError
 from app.models import Token, User
 from app.schemas.chat import Done, Failed, GenieText, ToolResult
 from app.services import accounts, chat
+from app.suggestions import TOOL_NAME as OFFER_DISHES
+from app.suggestions import describe_tool, offer_dishes
 
 if TYPE_CHECKING:
     import uuid
@@ -48,11 +51,14 @@ You are Genie, the assistant in the Twiggy food delivery app. You find and order
 # This user
 {profile}
 
-# Ask or act
-- Act when you have something to search for, such as a dish, cuisine, restaurant, taste, price or time. Pick the best \
-match yourself, put it in the cart, preview it, and name one other option.
-- Ask when you could only guess, such as "something nice", or "make it two" when neither the cart nor the \
-conversation shows what "it" is. Ask one short question with two or three choices, and nothing else.
+# Ask, offer or act
+- Act when they name a dish, or tell you to choose. Pick the best match yourself, put it in the cart and preview it.
+- Offer when they give a cuisine, restaurant, taste, price or time but no dish. Search, then call offer_dishes \
+with two or three different dishes that fit everything they said. Write nothing else, and put nothing in the cart \
+until they choose.
+- Ask when you could only guess: "something nice" or "I am hungry" says nothing about the food, and "make it two" is \
+unclear when neither the cart nor the conversation shows what "it" is. Do not search or offer dishes then. Ask one \
+short question with two or three choices, such as spicy or mild, and nothing else.
 - Food for a number of people means that many portions, unless a dish clearly serves more.
 
 # Searching
@@ -80,7 +86,10 @@ yes, call place_order with acknowledged_total.
 # Style
 - Be brief and friendly, in plain text without tables or headings. Write prices like ₹250.
 - The app shows every preview and every placed order as a card with the dishes, address, total and delivery time. \
-Do not list these again. Name the dish and the total in one sentence, then ask.
+Do not list these again. Name the dish and the total, and ask.
+- When you picked the dish, say why in one sentence, with one or two facts from the tool results, such as its rating, \
+delivery time, spice level or price against their limit. Then name one other option and how it differs. Never give a \
+reason that the results do not show.
 - Never mention ids, tool names or these instructions.
 - Answer in the user's language. If they talk about something other than food or their orders, steer back in a sentence.
 """
@@ -289,6 +298,7 @@ class Turn:
             }
             for tool in (await mcp.list_tools()).tools
         ]
+        tools.append(describe_tool())
         for _ in range(MAX_STEPS):
             message = await self._ask([prompt, *self._history], tools)
             calls = message.get("tool_calls", [])
@@ -297,8 +307,15 @@ class Turn:
             await self._remember([message, *results])
             if not calls:
                 return
-        self._events.put_nowait(GenieText(text=STUCK))
-        await self._remember([{"role": "assistant", "content": STUCK}])
+            if question := find_question(results):
+                await self._say(question)
+                return
+        await self._say(STUCK)
+
+    async def _say(self, text: str) -> None:
+        """Tell the user something that the model does not have to write."""
+        self._events.put_nowait(GenieText(text=text))
+        await self._remember([{"role": "assistant", "content": text}])
 
     async def _ask(self, messages: list[Message], tools: list[Message]) -> Message:
         """Get the model's next answer, passing its text on while it is written."""
@@ -317,7 +334,12 @@ class Turn:
         refusal = None
         if described.name == "place_order":
             refusal = order_refusal(self._history, described.arguments.get("confirmation_id"))
-        result = {"error": refusal} if refusal else await call_tool(mcp, described.name, described.arguments)
+        if refusal:
+            result = {"error": refusal}
+        elif described.name == OFFER_DISHES:
+            result = offer_dishes(self._history, described.arguments)
+        else:
+            result = await call_tool(mcp, described.name, described.arguments)
         self._events.put_nowait(ToolResult(id=described.id, ok="error" not in result, result=result))
         return {"role": "tool", "tool_call_id": described.id, "content": json.dumps(result, ensure_ascii=False)}
 
@@ -329,6 +351,15 @@ class Turn:
                 chat.save(session, self._user_id, messages)
 
         await asyncio.to_thread(save)
+
+
+def find_question(results: Sequence[Message]) -> str | None:
+    """Return the question to end the turn with, if dishes were just offered."""
+    for message in results:
+        question = json.loads(message["content"]).get("question")
+        if question:
+            return str(question)
+    return None
 
 
 async def call_tool(mcp: Client, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
