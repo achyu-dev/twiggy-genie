@@ -1,7 +1,9 @@
 # Connect an AI assistant to Twiggy
 
 Twiggy's MCP server is at `/mcp` (Streamable HTTP). Every request needs a bearer token that belongs to one user.
-Run the service first: `uv run uvicorn app.main:app`
+
+The examples use a service on your own computer, started with `uv run uvicorn app.main:app`. For the live one, use
+`https://twiggy-genie-cij9.onrender.com` instead of `http://localhost:8000`.
 
 ## 1. Get a token
 

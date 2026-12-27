@@ -89,14 +89,16 @@ function Listening({ voice }: { voice: Voice }) {
   return (
     <div className="grid gap-3 rounded-2xl border border-leaf bg-card p-3">
       <p className="flex min-h-11 items-center gap-3">
-        <span className="animate-breathe text-leaf">
+        <span className={voice.ready ? 'animate-breathe text-leaf' : 'text-muted'}>
           <Microphone />
         </span>
         <span
           aria-live="polite"
           className={`min-w-0 break-words ${voice.heard ? '' : 'text-muted'}`}
         >
-          {voice.heard || 'Listening…'}
+          {voice.ready
+            ? voice.heard || 'Listening…'
+            : 'Getting ready… Your browser may ask to use the microphone or to download something.'}
         </span>
       </p>
       <div className="flex flex-wrap items-center gap-2">
@@ -117,9 +119,11 @@ function Listening({ voice }: { voice: Voice }) {
         <button onClick={voice.quiet} className="button button-quiet">
           Cancel
         </button>
-        <button onClick={voice.finish} className="button button-main">
-          Done
-        </button>
+        {voice.ready && (
+          <button onClick={voice.finish} className="button button-main">
+            Done
+          </button>
+        )}
       </div>
     </div>
   );
