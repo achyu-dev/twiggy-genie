@@ -1,5 +1,7 @@
 # Twiggy Genie: Build Plan
 
+This is the plan the project was built from. For how it works now, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 Order food from any AI assistant, over MCP. We build three pieces: a commerce API, an MCP server, and Genie, a web agent that uses the same MCP tools.
 
 ## 1. Architecture

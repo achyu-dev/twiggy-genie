@@ -36,6 +36,15 @@ export function Chat({ chat, orders, pending, cartIsEmpty, onReorder }: Props) {
     }
   });
 
+  // A new chat, or a message sent in another way, leaves nothing to listen to or read aloud
+  const interrupted = chat.busy || chat.events.length === 0;
+  const { quiet } = voice;
+  useEffect(() => {
+    if (interrupted) {
+      quiet();
+    }
+  }, [interrupted, quiet]);
+
   // Follow the conversation, unless the reader has scrolled up
   useEffect(() => {
     if (list.current && atEnd.current) {

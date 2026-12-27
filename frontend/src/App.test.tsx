@@ -440,6 +440,7 @@ class FakeRecognition {
   static latest: FakeRecognition;
   lang = '';
   interimResults = false;
+  onstart?: () => void;
   onresult?: (event: { results: { transcript: string }[][] }) => void;
   onerror?: (event: { error: string }) => void;
   onend?: () => void;
@@ -449,6 +450,9 @@ class FakeRecognition {
   constructor() {
     FakeRecognition.latest = this;
   }
+  begin() {
+    act(() => this.onstart?.());
+  }
   hear(...parts: string[]) {
     act(() => this.onresult?.({ results: parts.map((transcript) => [{ transcript }]) }));
   }
@@ -456,6 +460,7 @@ class FakeRecognition {
 
 class FakeUtterance {
   lang = '';
+  onstart?: () => void;
   onend?: () => void;
   constructor(readonly text: string) {}
 }
@@ -486,6 +491,9 @@ test('listens in Hinglish and reads the answer aloud', async () => {
   });
   expect(said()[0]?.lang).toBe('hi-IN');
   expect(bodies('POST /api/chat')).toEqual([{ text: 'kuch teekha khilao' }]);
+  // A computer without voices never starts to speak, so there is nothing to stop
+  expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument();
+  act(() => said()[0]?.onstart?.());
   expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
   act(() => said()[0]?.onend?.());
   expect(screen.getByRole('button', { name: 'Speak to Genie' })).toBeInTheDocument();
@@ -518,4 +526,73 @@ test('sends nothing when speaking is cancelled or the microphone is blocked', as
 test('hides the microphone when the browser cannot listen', async () => {
   await openHome();
   expect(screen.queryByRole('button', { name: 'Speak to Genie' })).not.toBeInTheDocument();
+});
+
+test('says it is listening only once the browser is', async () => {
+  withVoice();
+  const { user } = await openHome();
+  await user.click(screen.getByRole('button', { name: 'Speak to Genie' }));
+  expect(screen.getByText(/Getting ready/)).toBeInTheDocument(); // such as during a download
+  expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+  FakeRecognition.latest.begin();
+  expect(screen.getByText('Listening…')).toBeInTheDocument();
+
+  act(() => {
+    FakeRecognition.latest.onerror?.({ error: 'network' });
+    FakeRecognition.latest.onend?.();
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent('could not start speech recognition');
+});
+
+test('sends the message when the user stops speaking', async () => {
+  withVoice();
+  answers['POST /api/chat'] = stream({ type: 'text', text: 'Which one?' });
+  await openHome();
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Speak to Genie' }));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(FakeRecognition.latest.stop).not.toHaveBeenCalled(); // a download can take a while
+    FakeRecognition.latest.begin();
+    FakeRecognition.latest.hear('two');
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    FakeRecognition.latest.hear('two dosas');
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    FakeRecognition.latest.hear('two dosas'); // nothing new, so the pause goes on
+    expect(bodies('POST /api/chat')).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(bodies('POST /api/chat')).toEqual([{ text: 'two dosas' }]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('stops listening when nothing is said', async () => {
+  withVoice();
+  await openHome();
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Speak to Genie' }));
+    FakeRecognition.latest.begin();
+    await act(() => vi.advanceTimersByTimeAsync(8000));
+    expect(screen.getByRole('alert')).toHaveTextContent('Nothing was heard');
+    expect(bodies('POST /api/chat')).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('a new chat switches off the microphone', async () => {
+  withVoice();
+  answers['GET /api/chat'] = json([{ type: 'text', text: 'The old chat.' }]);
+  answers['DELETE /api/chat'] = () => new Response(null, { status: 204 });
+  const { user } = await openHome();
+  await screen.findByText('The old chat.');
+  await user.click(screen.getByRole('button', { name: 'Speak to Genie' }));
+  FakeRecognition.latest.hear('half a sent');
+  await user.click(screen.getByRole('button', { name: 'New chat' }));
+  expect(FakeRecognition.latest.abort).toHaveBeenCalled();
+  expect(screen.getByLabelText('Message to Genie')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(bodies('POST /api/chat')).toEqual([]);
 });

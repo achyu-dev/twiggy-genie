@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Block } from './conversation';
 
@@ -6,6 +6,7 @@ import type { Block } from './conversation';
 interface Recognition {
   lang: string;
   interimResults: boolean;
+  onstart: (() => void) | null;
   onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -28,17 +29,28 @@ export type VoiceLanguage = keyof typeof VOICE_LANGUAGES;
 const HINDI = /[\u0900-\u097f]/;
 const SAVED_LANGUAGE = 'voice-language';
 
+/** How long to wait for the first word, and after the last one. Browsers do not reliably stop by themselves. */
+const FIRST_WORD_MS = 8000;
+const SILENCE_MS = 2000;
+
+const NOTHING_HEARD = 'Nothing was heard. Tap the microphone and try again.';
 const PROBLEMS: Record<string, string> = {
   'not-allowed': 'Allow the microphone for this site in your browser, then try again.',
-  'service-not-allowed': 'Allow the microphone for this site in your browser, then try again.',
+  'service-not-allowed':
+    'Your browser does not allow speech recognition here. Check its settings, or type instead.',
   'audio-capture': 'No microphone was found.',
-  'no-speech': 'Nothing was heard. Tap the microphone and try again.',
-  network: 'Speech needs an internet connection. You can type instead.',
+  'no-speech': NOTHING_HEARD,
+  // Also when Firefox could not download its speech model
+  network: 'Your browser could not start speech recognition. Try again, or type instead.',
 };
 
 export interface Voice {
   supported: boolean;
+  /** From the tap on the microphone until the message is sent. */
   listening: boolean;
+  /** Whether the browser hears the user yet. It may first ask for permission or download something. */
+  ready: boolean;
+  /** Whether an answer is being read aloud. */
   speaking: boolean;
   /** What has been heard so far. */
   heard: string;
@@ -57,6 +69,7 @@ export interface Voice {
 export function useVoice(onHeard: (text: string) => void): Voice {
   const Recogniser = window.SpeechRecognition ?? window.webkitSpeechRecognition;
   const [listening, setListening] = useState(false);
+  const [ready, setReady] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [heard, setHeard] = useState('');
   const [problem, setProblem] = useState('');
@@ -64,16 +77,19 @@ export function useVoice(onHeard: (text: string) => void): Voice {
     localStorage.getItem(SAVED_LANGUAGE) === 'hi-IN' ? 'hi-IN' : 'en-IN',
   );
   const current = useRef<Recognition | null>(null);
+  const speech = useRef<SpeechSynthesisUtterance | null>(null);
 
-  function quiet() {
+  const quiet = useCallback(() => {
     const recognition = current.current;
     current.current = null; // so that its last events are ignored
     recognition?.abort();
+    speech.current = null;
     stopSpeaking();
     setListening(false);
+    setReady(false);
     setSpeaking(false);
     setHeard('');
-  }
+  }, []);
 
   useEffect(
     () => () => {
@@ -96,26 +112,52 @@ export function useVoice(onHeard: (text: string) => void): Voice {
 
     const recognition = new Recogniser();
     let text = '';
+    let failed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stopAfter = (pause: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (current.current === recognition) {
+          recognition.stop();
+        }
+      }, pause);
+    };
     recognition.lang = wanted;
     recognition.interimResults = true;
+    recognition.onstart = () => {
+      if (current.current === recognition) {
+        setReady(true);
+        stopAfter(FIRST_WORD_MS);
+      }
+    };
     recognition.onresult = ({ results }) => {
       if (current.current === recognition) {
+        const before = text;
         text = Array.from(results, (result) => result[0]?.transcript ?? '').join('');
+        setReady(true);
         setHeard(text);
+        if (text !== before) {
+          stopAfter(SILENCE_MS);
+        }
       }
     };
     recognition.onerror = ({ error }) => {
       if (current.current === recognition) {
+        failed = true;
         setProblem(PROBLEMS[error] ?? 'Your voice could not be understood. Try again, or type.');
       }
     };
     recognition.onend = () => {
+      clearTimeout(timer);
       if (current.current === recognition) {
         current.current = null;
         setListening(false);
+        setReady(false);
         setHeard('');
         if (text.trim()) {
           onHeard(text.trim());
+        } else if (!failed) {
+          setProblem(NOTHING_HEARD);
         }
       }
     };
@@ -129,19 +171,27 @@ export function useVoice(onHeard: (text: string) => void): Voice {
       return;
     }
     stopSpeaking();
-    const speech = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(text);
     // A Hindi voice also reads Hinglish better
-    speech.lang = HINDI.test(text) ? 'hi-IN' : language;
-    speech.onend = speech.onerror = () => {
-      setSpeaking(false);
+    utterance.lang = HINDI.test(text) ? 'hi-IN' : language;
+    // Not before it starts: a computer without voices never starts, and never ends either
+    utterance.onstart = () => {
+      setSpeaking(speech.current === utterance);
     };
-    setSpeaking(true);
-    window.speechSynthesis.speak(speech);
+    utterance.onend = utterance.onerror = () => {
+      if (speech.current === utterance) {
+        speech.current = null;
+        setSpeaking(false);
+      }
+    };
+    speech.current = utterance;
+    window.speechSynthesis.speak(utterance);
   }
 
   return {
     supported: Recogniser !== undefined,
     listening,
+    ready,
     speaking,
     heard,
     problem,
