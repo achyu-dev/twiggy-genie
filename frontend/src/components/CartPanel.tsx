@@ -3,6 +3,7 @@ import { STATUS_TEXT, type Cart, type Line, type Order } from '../lib/types';
 import { isActive } from '../lib/useOrders';
 import { Lines } from './Lines';
 import { OrderTracker } from './OrderTracker';
+import { ReorderButton } from './ReorderButton';
 
 interface Props {
   cart: Cart | null;
@@ -14,10 +15,12 @@ interface Props {
   onQuantity: (dishId: string, quantity: number) => void;
   onOrder: () => void;
   onCancel: (order: Order) => void;
+  onReorder: (orderId: string) => void;
 }
 
 export function CartPanel(props: Props) {
-  const { cart, orders, problem, busy, previewed, onQuantity, onOrder, onCancel } = props;
+  const { cart, orders, problem, busy, previewed, onQuantity, onOrder, onCancel, onReorder } =
+    props;
   const active = orders.filter(isActive);
   const past = orders.filter((order) => !isActive(order));
   return (
@@ -92,9 +95,15 @@ export function CartPanel(props: Props) {
           <summary className="min-h-11 py-2 font-semibold">Past orders</summary>
           <ul className="grid gap-3">
             {past.map((order) => (
-              <li key={order.id} className="flex justify-between gap-4">
-                <span className="min-w-0">
+              <li key={order.id} className="flex items-center gap-4">
+                <span className="min-w-0 flex-1">
                   {order.restaurant_name}
+                  <span className="block text-sm">
+                    {order.items
+                      .map((line) => `${String(line.quantity)} × ${line.name}`)
+                      .join(', ')}
+                    , {rupees(order.total)}
+                  </span>
                   <span className="block text-sm text-muted">
                     {new Date(order.placed_at).toLocaleDateString('en-IN', {
                       day: 'numeric',
@@ -103,7 +112,13 @@ export function CartPanel(props: Props) {
                     , {STATUS_TEXT[order.status].toLowerCase()}
                   </span>
                 </span>
-                <span className="tabular-nums">{rupees(order.total)}</span>
+                <ReorderButton
+                  cartIsEmpty={!cart?.items.length}
+                  disabled={busy}
+                  onReorder={() => {
+                    onReorder(order.id);
+                  }}
+                />
               </li>
             ))}
           </ul>

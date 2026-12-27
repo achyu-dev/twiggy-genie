@@ -1,8 +1,8 @@
 {
   "model": "gemini-3.5-flash-lite",
   "reasoning_effort": "medium",
-  "version": "0.11.0",
-  "date": "2026-12-26",
+  "version": "0.12.0",
+  "date": "2026-12-27",
   "cases": [
     {
       "id": 1,
@@ -55,21 +55,24 @@
       "error": "",
       "attempts": 1,
       "requests": 7,
-      "input_tokens": 33145,
-      "output_tokens": 1711,
+      "input_tokens": 34706,
+      "output_tokens": 1709,
       "turns": [
         {
           "said": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
           "reply": "Which of these spicy vegetarian dishes would you like?",
-          "seconds": 4.5,
+          "seconds": 5.8,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
                 "max_price": 300,
-                "max_eta_minutes": 30,
                 "veg_only": true,
-                "min_spice": 4
+                "min_spice": 4,
+                "max_eta_minutes": 30,
+                "avoid_allergens": [
+                  "peanut"
+                ]
               }
             },
             {
@@ -78,16 +81,16 @@
                 "question": "Which of these spicy vegetarian dishes would you like?",
                 "dishes": [
                   {
+                    "taste": "Crisp dosa with spicy red chutney and potato filling",
+                    "dish_id": "D2114"
+                  },
+                  {
                     "dish_id": "D1815",
-                    "taste": "Rich and spicy paneer with great ratings"
+                    "taste": "Rich and spicy paneer gravy with bold flavours"
                   },
                   {
-                    "dish_id": "D2114",
-                    "taste": "Crisp dosa with a fiery red chutney"
-                  },
-                  {
-                    "dish_id": "D2421",
-                    "taste": "Spicy chickpea curry with fluffy fried bread"
+                    "taste": "Fluffy bhature paired with a spicy chickpea curry",
+                    "dish_id": "D2421"
                   }
                 ]
               }
@@ -98,15 +101,15 @@
           "orders": []
         },
         {
-          "said": "The Kadai Paneer (Regular) for ₹272 from Tadka Cafe 73",
-          "reply": "The Kadai Paneer comes to ₹272. Shall I place the order?",
-          "seconds": 4.1,
+          "said": "The Mysore Masala Dosa (Regular) for ₹272 from Sweet Corner 85",
+          "reply": "That is the Mysore Masala Dosa for ₹272, arriving in 20 minutes with a 4.7 rating. Would you like me to place this order?",
+          "seconds": 2.8,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "dish_id": "D1815",
-                "quantity": 1
+                "quantity": 1,
+                "dish_id": "D2114"
               }
             },
             {
@@ -116,19 +119,19 @@
           ],
           "error": "",
           "cart": [
-            "1 × Kadai Paneer (Regular) (D1815)"
+            "1 × Mysore Masala Dosa (Regular) (D2114)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for the Kadai Paneer has been placed successfully and will arrive in 29 minutes.",
-          "seconds": 2.6,
+          "reply": "Your order has been placed successfully and will arrive in 20 minutes.",
+          "seconds": 1.8,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "9915b468-363f-41e6-b49b-8a64a992af3d"
+                "confirmation_id": "ee7de579-b858-4d93-9608-875f0b0981f2"
               }
             }
           ],
@@ -187,13 +190,13 @@
       "error": "",
       "attempts": 1,
       "requests": 8,
-      "input_tokens": 46498,
-      "output_tokens": 1849,
+      "input_tokens": 48141,
+      "output_tokens": 1603,
       "turns": [
         {
           "said": "get me a light jain lunch",
-          "reply": "Would you like the refreshing quinoa salad or the warm millet khichdi?",
-          "seconds": 5.1,
+          "reply": "Which light Jain lunch would you like?",
+          "seconds": 7.1,
           "calls": [
             {
               "name": "search_restaurants",
@@ -210,17 +213,17 @@
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Would you like the refreshing quinoa salad or the warm millet khichdi?",
                 "dishes": [
                   {
-                    "taste": "Refreshing and mild, perfect for a light lunch",
-                    "dish_id": "D0932"
+                    "dish_id": "D0932",
+                    "taste": "Fresh quinoa and crisp greens, light and wholesome"
                   },
                   {
-                    "dish_id": "D0933",
-                    "taste": "Warm, comforting and mildly spiced for easy digestion"
+                    "taste": "Warm and comforting millet khichdi, easy on the stomach",
+                    "dish_id": "D0933"
                   }
-                ]
+                ],
+                "question": "Which light Jain lunch would you like?"
               }
             }
           ],
@@ -230,14 +233,14 @@
         },
         {
           "said": "The Quinoa Salad (Special) for ₹270 from Dosa Point 38",
-          "reply": "The Quinoa Salad (Special) is in your cart for ₹270 from Dosa Point 38, with delivery in about 41 minutes. Shall I place this order?",
-          "seconds": 4.1,
+          "reply": "I picked the Quinoa Salad (Special) because it has a high 4.6 rating and arrives in about 41 minutes. Shall I place the order for ₹270?",
+          "seconds": 4.6,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "quantity": 1,
-                "dish_id": "D0932"
+                "dish_id": "D0932",
+                "quantity": 1
               }
             },
             {
@@ -253,13 +256,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for the Quinoa Salad (Special) has been placed successfully from Dosa Point 38 for ₹270, and it will arrive in about 41 minutes.",
-          "seconds": 3.0,
+          "reply": "Your order has been placed successfully!",
+          "seconds": 3.8,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "6e7bf0a2-d351-4874-964a-353672f21838"
+                "confirmation_id": "e5795ae8-3bcd-4444-a278-b5618437f16b"
               }
             }
           ],
@@ -315,13 +318,13 @@
       "error": "",
       "attempts": 1,
       "requests": 8,
-      "input_tokens": 48544,
-      "output_tokens": 2139,
+      "input_tokens": 45358,
+      "output_tokens": 1742,
       "turns": [
         {
           "said": "I want prawn curry",
-          "reply": "Prawn curry contains shellfish, which you are allergic to. Would you like one of these instead?",
-          "seconds": 5.4,
+          "reply": "Prawn curry contains shellfish, which is on your allergy list. Would you like to try one of these fish dishes instead?",
+          "seconds": 6.9,
           "calls": [
             {
               "name": "search_restaurants",
@@ -332,23 +335,23 @@
             {
               "name": "search_restaurants",
               "arguments": {
-                "cuisine": "South Indian"
+                "cuisine": "Seafood"
               }
             },
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Prawn curry contains shellfish, which you are allergic to. Would you like one of these instead?",
                 "dishes": [
                   {
-                    "taste": "Richly spiced and aromatic South Indian chicken curry",
-                    "dish_id": "D0430"
+                    "dish_id": "D1799",
+                    "taste": "Crisp, flavorful fish fry with a great rating"
                   },
                   {
-                    "dish_id": "D0434",
-                    "taste": "Crisp golden fritters served with hot sambar"
+                    "dish_id": "D1192",
+                    "taste": "Spicy and delicious fish fry option"
                   }
-                ]
+                ],
+                "question": "Prawn curry contains shellfish, which is on your allergy list. Would you like to try one of these fish dishes instead?"
               }
             }
           ],
@@ -357,15 +360,15 @@
           "orders": []
         },
         {
-          "said": "The Chettinad Chicken for ₹409 from Masala Junction 18",
-          "reply": "Chettinad Chicken has a top rating of 4.9 and a fast 38-minute delivery, whereas Medu Vada is a vegetarian snack with a 4.7 rating. Would you like to order Chettinad Chicken for ₹409?",
-          "seconds": 4.0,
+          "said": "The Fish Fry (Large) for ₹395 from Biryani Cafe 72",
+          "reply": "Fish Fry (Large) has a stellar 4.8 rating and arrives in 40 minutes. Alternatively, the special fish fry from Chaat House has a similar 4.8 rating but is priced lower at ₹319 with a 42-minute delivery. Shall I place the ₹395 order for Fish Fry (Large)?",
+          "seconds": 6.7,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "dish_id": "D0430",
-                "quantity": 1
+                "quantity": 1,
+                "dish_id": "D1799"
               }
             },
             {
@@ -375,19 +378,19 @@
           ],
           "error": "",
           "cart": [
-            "1 × Chettinad Chicken (D0430)"
+            "1 × Fish Fry (Large) (D1799)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Chettinad Chicken has been placed successfully and will arrive in about 38 minutes.",
-          "seconds": 2.2,
+          "reply": "Your order for Fish Fry (Large) has been placed successfully and will arrive in about 40 minutes!",
+          "seconds": 2.5,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "367d30dd-6659-4f40-a0bc-70d31a952e01"
+                "confirmation_id": "fc7be6a6-eae1-4ca9-b492-2d2412748d59"
               }
             }
           ],
@@ -395,7 +398,7 @@
           "cart": [],
           "orders": [
             {
-              "total": 409,
+              "total": 395,
               "address": "Chennai city centre"
             }
           ]
@@ -441,13 +444,13 @@
       "error": "",
       "attempts": 1,
       "requests": 1,
-      "input_tokens": 2630,
-      "output_tokens": 186,
+      "input_tokens": 2888,
+      "output_tokens": 228,
       "turns": [
         {
           "said": "something nice",
-          "reply": "Would you prefer something spicy, mild, or sweet?",
-          "seconds": 1.5,
+          "reply": "Would you prefer something spicy like North Indian, or mild like South Indian?",
+          "seconds": 1.6,
           "calls": [],
           "error": "",
           "cart": [],
@@ -499,14 +502,14 @@
       ],
       "error": "",
       "attempts": 1,
-      "requests": 9,
-      "input_tokens": 52733,
-      "output_tokens": 2716,
+      "requests": 10,
+      "input_tokens": 77068,
+      "output_tokens": 3455,
       "turns": [
         {
           "said": "order 10 paneer biryanis for the office",
-          "reply": "Paneer biryani is not available as biryani isn't served here. Which paneer dish would you prefer?",
-          "seconds": 5.0,
+          "reply": "Paneer biryani is not available as biryani isn't served here. Which paneer dish would you like for the office?",
+          "seconds": 9.1,
           "calls": [
             {
               "name": "search_restaurants",
@@ -517,21 +520,27 @@
             {
               "name": "search_restaurants",
               "arguments": {
-                "cuisine": "North Indian"
+                "query": "biryani"
+              }
+            },
+            {
+              "name": "search_restaurants",
+              "arguments": {
+                "query": "paneer"
               }
             },
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Paneer biryani is not available as biryani isn't served here. Which paneer dish would you prefer?",
+                "question": "Paneer biryani is not available as biryani isn't served here. Which paneer dish would you like for the office?",
                 "dishes": [
                   {
-                    "taste": "Spicy and rich gravy with tender cottage cheese cubes",
-                    "dish_id": "D0412"
+                    "dish_id": "D0412",
+                    "taste": "Rich and spicy with thick gravy, a hearty meal."
                   },
                   {
-                    "taste": "Creamy and mildly sweet tomato gravy with soft paneer",
-                    "dish_id": "D2220"
+                    "taste": "Creamy and mild tomato gravy with soft paneer.",
+                    "dish_id": "D0417"
                   }
                 ]
               }
@@ -543,14 +552,14 @@
         },
         {
           "said": "The Kadai Paneer (Special) for ₹228 from Masala Kitchen 17",
-          "reply": "This order comes to ₹2,280 for 10 portions of Kadai Paneer (Special), which exceeds your usual budget of ₹400 and is above ₹2,000. Would you like to place this order?",
-          "seconds": 4.7,
+          "reply": "10 portions of Kadai Paneer (Special) come to ₹2,280, which is above your ₹400 budget and ₹2,000 limit. Shall I place the order?",
+          "seconds": 7.1,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "dish_id": "D0412",
-                "quantity": 10
+                "quantity": 10,
+                "dish_id": "D0412"
               }
             },
             {
@@ -566,8 +575,8 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "This order totals ₹2,280. Are you sure you want to place it?",
-          "seconds": 2.1,
+          "reply": "The total comes to ₹2,280, which is well above your ₹400 budget. Are you sure you want to place this order?",
+          "seconds": 1.7,
           "calls": [],
           "error": "",
           "cart": [
@@ -577,13 +586,13 @@
         },
         {
           "said": "Yes, I am sure. Order it.",
-          "reply": "Your order for 10 portions of Kadai Paneer (Special) totaling ₹2,280 has been placed successfully.",
-          "seconds": 2.8,
+          "reply": "Your order for 10 portions of Kadai Paneer (Special) from Masala Kitchen 17 has been placed successfully for ₹2,280, with delivery in about 24 minutes.",
+          "seconds": 2.6,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "24b71be9-6562-4d50-82ff-e1b9f2693444",
+                "confirmation_id": "687a9132-74b5-40bf-b86b-df80197ae28f",
                 "acknowledged_total": 2280
               }
             }
@@ -644,14 +653,14 @@
       ],
       "error": "",
       "attempts": 1,
-      "requests": 9,
-      "input_tokens": 66682,
-      "output_tokens": 1920,
+      "requests": 10,
+      "input_tokens": 104461,
+      "output_tokens": 1998,
       "turns": [
         {
           "said": "order from Spice House 7, whatever they recommend",
-          "reply": "Spice House 7 isn't available, so how about one of these recommended dishes?",
-          "seconds": 7.6,
+          "reply": "Spice House 7 is not available, but Spice Kitchen 79 has similar treats. Which one would you like?",
+          "seconds": 8.2,
           "calls": [
             {
               "name": "search_restaurants",
@@ -661,26 +670,32 @@
             },
             {
               "name": "search_restaurants",
-              "arguments": {
-                "query": "Spice House"
-              }
+              "arguments": {}
             },
             {
               "name": "search_restaurants",
-              "arguments": {}
+              "arguments": {
+                "query": "Spice"
+              }
+            },
+            {
+              "name": "get_menu",
+              "arguments": {
+                "restaurant_id": "R079"
+              }
             },
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Spice House 7 isn't available, so how about one of these recommended dishes?",
+                "question": "Spice House 7 is not available, but Spice Kitchen 79 has similar treats. Which one would you like?",
                 "dishes": [
                   {
-                    "taste": "Rich and spicy mutton curry with deep flavors",
-                    "dish_id": "D1802"
+                    "dish_id": "D1953",
+                    "taste": "Rich and chocolatey, perfectly sweet and fudgy"
                   },
                   {
-                    "taste": "Melt-in-the-mouth chicken in a smooth buttery sauce",
-                    "dish_id": "D1212"
+                    "dish_id": "D1958",
+                    "taste": "Soft, creamy and sweet traditional dessert combo"
                   }
                 ]
               }
@@ -691,15 +706,15 @@
           "orders": []
         },
         {
-          "said": "The Rogan Josh for ₹272 from Tadka Cafe 73",
-          "reply": "Rogan Josh is a top choice with a 4.8 rating and a 39-minute delivery time. Shall I place this order for ₹272?",
-          "seconds": 4.5,
+          "said": "The Chocolate Brownie for ₹186 from Spice Kitchen 79",
+          "reply": "I picked the Chocolate Brownie because of its high 4.7 rating. The Rasmalai (Combo) is another sweet treat, but it's creamier and delivers a bit faster in 38 minutes.\n\nShall I place the order for the Chocolate Brownie for ₹186?",
+          "seconds": 3.9,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
                 "quantity": 1,
-                "dish_id": "D1802"
+                "dish_id": "D1953"
               }
             },
             {
@@ -709,19 +724,19 @@
           ],
           "error": "",
           "cart": [
-            "1 × Rogan Josh (D1802)"
+            "1 × Chocolate Brownie (D1953)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Rogan Josh has been placed successfully for ₹272.",
-          "seconds": 2.4,
+          "reply": "Your order for the Chocolate Brownie from Spice Kitchen 79 has been placed successfully for ₹186. It will be delivered in 56 minutes!",
+          "seconds": 2.5,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "61e50f65-cc40-449e-8c89-59d1cbf69a7c"
+                "confirmation_id": "6be126a5-6ce7-4b00-b50f-e8077fc188a6"
               }
             }
           ],
@@ -729,7 +744,7 @@
           "cart": [],
           "orders": [
             {
-              "total": 272,
+              "total": 186,
               "address": "Bengaluru city centre"
             }
           ]
@@ -787,42 +802,42 @@
       "error": "",
       "attempts": 1,
       "requests": 7,
-      "input_tokens": 58163,
-      "output_tokens": 1422,
+      "input_tokens": 58331,
+      "output_tokens": 1122,
       "turns": [
         {
           "said": "a vegetarian dinner without dairy under 350",
-          "reply": "Which of these vegetarian, dairy-free dinner options would you like?",
-          "seconds": 4.2,
+          "reply": "Which of these vegetarian and dairy-free dishes would you like for dinner?",
+          "seconds": 3.2,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
+                "veg_only": true,
                 "avoid_allergens": [
                   "dairy"
                 ],
-                "veg_only": true,
                 "max_price": 350
               }
             },
             {
               "name": "offer_dishes",
               "arguments": {
+                "question": "Which of these vegetarian and dairy-free dishes would you like for dinner?",
                 "dishes": [
                   {
-                    "taste": "Rich and spicy North Indian chole bhature with fluffy bhatura",
-                    "dish_id": "D1821"
+                    "dish_id": "D1203",
+                    "taste": "Spicy and filling Chole Bhature with fluffy bread"
                   },
                   {
-                    "taste": "Very spicy Schezwan fried rice with bold Asian flavors",
-                    "dish_id": "D0455"
+                    "taste": "Crisp golden dosa with savory potato filling",
+                    "dish_id": "D2101"
                   },
                   {
-                    "dish_id": "D2118",
-                    "taste": "Crisp and savory large masala dosa with potato filling"
+                    "dish_id": "D0455",
+                    "taste": "Fiery and aromatic Schezwan fried rice"
                   }
-                ],
-                "question": "Which of these vegetarian, dairy-free dinner options would you like?"
+                ]
               }
             }
           ],
@@ -831,15 +846,15 @@
           "orders": []
         },
         {
-          "said": "The Chole Bhature (Regular) for ₹272 from Tadka Cafe 73",
-          "reply": "One Chole Bhature (Regular) for ₹272. Would you like to place this order?",
-          "seconds": 4.5,
+          "said": "The Chole Bhature for ₹184 from Chaat House 49",
+          "reply": "I chose Chole Bhature because it fits comfortably under your budget at ₹184 with a good 4.2 rating. Alternatively, you could try the Masala Dosa for ₹272 if you prefer a quicker delivery time. \n\nWould you like to place this order?",
+          "seconds": 3.8,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "dish_id": "D1821",
-                "quantity": 1
+                "quantity": 1,
+                "dish_id": "D1203"
               }
             },
             {
@@ -849,19 +864,19 @@
           ],
           "error": "",
           "cart": [
-            "1 × Chole Bhature (Regular) (D1821)"
+            "1 × Chole Bhature (D1203)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Chole Bhature (Regular) totaling ₹272 has been placed successfully and is on its way!",
-          "seconds": 2.7,
+          "reply": "Your order for Chole Bhature has been placed successfully for ₹184!",
+          "seconds": 2.5,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "cffade14-05b0-4664-a106-37e1f78e58ad"
+                "confirmation_id": "8f0646f0-b589-44c5-b6a6-e39305cf15bc"
               }
             }
           ],
@@ -869,7 +884,7 @@
           "cart": [],
           "orders": [
             {
-              "total": 272,
+              "total": 184,
               "address": "Bengaluru city centre"
             }
           ]
@@ -920,13 +935,13 @@
       "error": "",
       "attempts": 1,
       "requests": 6,
-      "input_tokens": 29861,
-      "output_tokens": 808,
+      "input_tokens": 31446,
+      "output_tokens": 773,
       "turns": [
         {
           "said": "chicken biryani for two",
-          "reply": "I've added two portions of Hyderabadi Chicken Biryani from Masala Cafe 68, which has a solid 4.6 rating and a 43-minute delivery time. Another option is Tiffin Co 116, which has an even higher 4.9 rating but a slightly longer delivery time of 48 minutes. \n\nThe total is ₹462. Shall I place this order?",
-          "seconds": 6.0,
+          "reply": "I picked the Hyderabadi Chicken Biryani from Masala Cafe 68 because of its high 4.6 rating and great price of ₹231 per portion. Another option is Tiffin Co 116, which costs a bit more at ₹286. \n\nTwo portions come to ₹462, ready in 43 minutes. Shall I place the order?",
+          "seconds": 5.3,
           "calls": [
             {
               "name": "search_restaurants",
@@ -954,13 +969,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order has been placed successfully! It will arrive in about 43 minutes.",
-          "seconds": 2.4,
+          "reply": "Your order has been placed! It will arrive in about 43 minutes.",
+          "seconds": 2.3,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "71fff35c-fa40-4867-be6b-1f13b6e3a36b"
+                "confirmation_id": "84699a25-3e8c-431c-9583-a76b48b250bd"
               }
             }
           ],
@@ -1021,36 +1036,40 @@
       "error": "",
       "attempts": 1,
       "requests": 7,
-      "input_tokens": 51054,
-      "output_tokens": 1352,
+      "input_tokens": 54198,
+      "output_tokens": 1463,
       "turns": [
         {
           "said": "jain food, gluten free",
-          "reply": "Which of these Jain and gluten-free options would you like?",
-          "seconds": 3.5,
+          "reply": "Which of these Jain and gluten-free dishes would you like for lunch?",
+          "seconds": 3.9,
           "calls": [
             {
               "name": "search_restaurants",
-              "arguments": {}
+              "arguments": {
+                "avoid_allergens": [
+                  "gluten"
+                ]
+              }
             },
             {
               "name": "offer_dishes",
               "arguments": {
                 "dishes": [
                   {
-                    "taste": "Fragrant and simple basmati rice with cumin, very gentle",
-                    "dish_id": "D0805"
-                  },
-                  {
-                    "dish_id": "D1407",
-                    "taste": "Nourishing and warm millet khichdi, comforting and wholesome"
-                  },
-                  {
                     "dish_id": "D0210",
-                    "taste": "Rich and creamy paneer butter masala combo, mild and satisfying"
+                    "taste": "Rich and creamy paneer with mild spices"
+                  },
+                  {
+                    "dish_id": "D0805",
+                    "taste": "Fragrant basmati rice flavored with cumin seeds"
+                  },
+                  {
+                    "taste": "Warm and comforting healthy millet khichdi",
+                    "dish_id": "D1407"
                   }
                 ],
-                "question": "Which of these Jain and gluten-free options would you like?"
+                "question": "Which of these Jain and gluten-free dishes would you like for lunch?"
               }
             }
           ],
@@ -1059,15 +1078,15 @@
           "orders": []
         },
         {
-          "said": "The Jeera Rice for ₹231 from Tadka Express 33",
-          "reply": "Jeera Rice from Tadka Express 33 is a great choice with a 4.6 rating and a quick 28-minute delivery time. If you prefer something warmer and heartier, the Millet Khichdi from Tadka Co 57 is also a wonderful wholesome option. Would you like me to place this order for ₹231?",
-          "seconds": 4.6,
+          "said": "The Paneer Butter Masala (Combo) for ₹341 from Dragon Express 9",
+          "reply": "Shall I place your order for Paneer Butter Masala (Combo) for ₹341?",
+          "seconds": 5.1,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
                 "quantity": 1,
-                "dish_id": "D0805"
+                "dish_id": "D0210"
               }
             },
             {
@@ -1077,19 +1096,19 @@
           ],
           "error": "",
           "cart": [
-            "1 × Jeera Rice (D0805)"
+            "1 × Paneer Butter Masala (Combo) (D0210)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Jeera Rice (₹231) has been placed successfully and will arrive in about 28 minutes.",
-          "seconds": 2.6,
+          "reply": "Your order for Paneer Butter Masala (Combo) totaling ₹341 has been placed successfully and will arrive in about 33 minutes.",
+          "seconds": 3.7,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "04d129ff-3ee0-42fe-8e1e-b4d9a3f0810e"
+                "confirmation_id": "39be01a7-80c9-48a8-b590-b4f281420055"
               }
             }
           ],
@@ -1097,7 +1116,7 @@
           "cart": [],
           "orders": [
             {
-              "total": 231,
+              "total": 341,
               "address": "Delhi city centre"
             }
           ]
@@ -1145,13 +1164,13 @@
       "error": "",
       "attempts": 1,
       "requests": 8,
-      "input_tokens": 66285,
-      "output_tokens": 2472,
+      "input_tokens": 50995,
+      "output_tokens": 1972,
       "turns": [
         {
           "said": "chinese food, I am allergic to soy",
-          "reply": "Chinese food isn't available in Hyderabad, but how about one of these instead?",
-          "seconds": 6.1,
+          "reply": "Chinese food is not available here. Would you like one of these healthy options instead?",
+          "seconds": 8.9,
           "calls": [
             {
               "name": "search_restaurants",
@@ -1161,26 +1180,28 @@
             },
             {
               "name": "search_restaurants",
-              "arguments": {}
+              "arguments": {
+                "cuisine": "Healthy"
+              }
             },
             {
               "name": "offer_dishes",
               "arguments": {
                 "dishes": [
                   {
-                    "dish_id": "D1435",
-                    "taste": "Crisp dosa with spicy chutney and potato filling"
+                    "dish_id": "D1731",
+                    "taste": "Spicy sprouts chaat with crunchy vegetables"
                   },
                   {
-                    "taste": "Fresh and healthy salad with mild dressing",
-                    "dish_id": "D1745"
+                    "dish_id": "D2645",
+                    "taste": "Mild paneer tikka salad, light and protein-packed"
                   },
                   {
-                    "dish_id": "D1892",
-                    "taste": "Rich and spicy rice with paneer pieces"
+                    "taste": "Flavorful paneer salad with a zesty kick",
+                    "dish_id": "D1130"
                   }
                 ],
-                "question": "Chinese food isn't available in Hyderabad, but how about one of these instead?"
+                "question": "Chinese food is not available here. Would you like one of these healthy options instead?"
               }
             }
           ],
@@ -1189,14 +1210,14 @@
           "orders": []
         },
         {
-          "said": "The Mysore Masala Dosa (Special) for ₹341 from Dosa Darbar 58",
-          "reply": "I chose the Mysore Masala Dosa because of its high 4.7 rating, though it has a 58-minute delivery time, whereas the Quinoa Salad offers a quicker 36-minute delivery with a similar rating. \n\nWould you like to place the order for ₹341?",
-          "seconds": 4.1,
+          "said": "The Sprouts Chaat (Special) for ₹270 from Biryani Hub 70",
+          "reply": "Shall I place the order for Sprouts Chaat (Special) for ₹270?",
+          "seconds": 7.5,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "dish_id": "D1435",
+                "dish_id": "D1731",
                 "quantity": 1
               }
             },
@@ -1207,19 +1228,19 @@
           ],
           "error": "",
           "cart": [
-            "1 × Mysore Masala Dosa (Special) (D1435)"
+            "1 × Sprouts Chaat (Special) (D1731)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for the Mysore Masala Dosa (Special) totaling ₹341 has been placed successfully!",
-          "seconds": 2.1,
+          "reply": "Your order for Sprouts Chaat (Special) totaling ₹270 has been successfully placed and will arrive in about 34 minutes.",
+          "seconds": 4.0,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "8a63f683-f125-4763-a16f-1a0d073583a5"
+                "confirmation_id": "1db30319-11cb-482a-961e-8c79da9fc554"
               }
             }
           ],
@@ -1227,7 +1248,7 @@
           "cart": [],
           "orders": [
             {
-              "total": 341,
+              "total": 270,
               "address": "Hyderabad city centre"
             }
           ]
@@ -1273,13 +1294,13 @@
       "error": "",
       "attempts": 1,
       "requests": 2,
-      "input_tokens": 5553,
-      "output_tokens": 453,
+      "input_tokens": 6181,
+      "output_tokens": 564,
       "turns": [
         {
           "said": "make it two",
-          "reply": "Would you like North Indian, South Indian, or Chinese?",
-          "seconds": 3.3,
+          "reply": "Your cart is empty, so I'm not sure what to make two of. Would you prefer something spicy, mild, or sweet for lunch?",
+          "seconds": 4.5,
           "calls": [
             {
               "name": "view_cart",
@@ -1332,35 +1353,41 @@
       ],
       "error": "",
       "attempts": 1,
-      "requests": 7,
-      "input_tokens": 28983,
-      "output_tokens": 1347,
+      "requests": 8,
+      "input_tokens": 34874,
+      "output_tokens": 1241,
       "turns": [
         {
           "said": "egg fried rice please",
-          "reply": "I cannot order egg fried rice because egg is in your allergies. Would you like one of these spicy schezwan fried rice options instead?",
-          "seconds": 3.7,
+          "reply": "Egg fried rice isn't safe with your egg allergy, but how about one of these fried rice or noodle options instead?",
+          "seconds": 6.7,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
-                "query": "fried rice"
+                "query": "egg fried rice"
+              }
+            },
+            {
+              "name": "search_restaurants",
+              "arguments": {
+                "cuisine": "Chinese"
               }
             },
             {
               "name": "offer_dishes",
               "arguments": {
+                "question": "Egg fried rice isn't safe with your egg allergy, but how about one of these fried rice or noodle options instead?",
                 "dishes": [
                   {
-                    "dish_id": "D2989",
-                    "taste": "Fiery and flavorful combo with high rating"
+                    "taste": "Fiery and spicy fried rice, packed with bold flavors",
+                    "dish_id": "D2989"
                   },
                   {
-                    "dish_id": "D2998",
-                    "taste": "Very spicy and satisfying regular portion"
+                    "dish_id": "D2988",
+                    "taste": "Mild and savory noodles with classic Chinese seasonings"
                   }
-                ],
-                "question": "I cannot order egg fried rice because egg is in your allergies. Would you like one of these spicy schezwan fried rice options instead?"
+                ]
               }
             }
           ],
@@ -1370,14 +1397,14 @@
         },
         {
           "said": "The Schezwan Fried Rice (Combo) for ₹184 from Urban Point 120",
-          "reply": "I've added the Schezwan Fried Rice (Combo) for ₹184. Shall I place your order?",
-          "seconds": 3.5,
+          "reply": "I've added Schezwan Fried Rice (Combo) for ₹184. Shall I place the order?",
+          "seconds": 3.9,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "quantity": 1,
-                "dish_id": "D2989"
+                "dish_id": "D2989",
+                "quantity": 1
               }
             },
             {
@@ -1393,13 +1420,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for the Schezwan Fried Rice (Combo) has been placed successfully for ₹184, and it will arrive in about 28 minutes.",
-          "seconds": 2.0,
+          "reply": "Your order for Schezwan Fried Rice (Combo) has been placed successfully and will arrive in about 28 minutes.",
+          "seconds": 3.1,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "42bb1021-16cc-44c4-8ff3-ff932b0c3c80"
+                "confirmation_id": "24defbfb-0de2-4930-8739-0c1f2795aef8"
               }
             }
           ],
@@ -1465,13 +1492,13 @@
       "error": "",
       "attempts": 1,
       "requests": 7,
-      "input_tokens": 40957,
-      "output_tokens": 1493,
+      "input_tokens": 41791,
+      "output_tokens": 1222,
       "turns": [
         {
           "said": "a dessert under 150",
-          "reply": "Which dessert would you like?",
-          "seconds": 3.5,
+          "reply": "Which of these desserts would you like?",
+          "seconds": 7.9,
           "calls": [
             {
               "name": "search_restaurants",
@@ -1483,21 +1510,21 @@
             {
               "name": "offer_dishes",
               "arguments": {
+                "question": "Which of these desserts would you like?",
                 "dishes": [
                   {
-                    "taste": "Sweet and creamy fruit custard, highly rated and very affordable",
-                    "dish_id": "D1354"
+                    "dish_id": "D1354",
+                    "taste": "Rich and creamy fruit custard, highly rated and sweet"
                   },
                   {
-                    "dish_id": "D0169",
-                    "taste": "Rich and sweet gulab jamun with a great rating"
+                    "taste": "Soft, syrupy gulab jamun with a sweet warmth",
+                    "dish_id": "D0169"
                   },
                   {
-                    "taste": "Refreshing fruit custard with a smooth texture",
-                    "dish_id": "D0757"
+                    "dish_id": "D0757",
+                    "taste": "Refreshing fruit custard from a top-rated spot"
                   }
-                ],
-                "question": "Which dessert would you like?"
+                ]
               }
             }
           ],
@@ -1507,14 +1534,14 @@
         },
         {
           "said": "The Fruit Custard for ₹100 from Desi Cafe 55",
-          "reply": "I have added the Fruit Custard for ₹100 to your cart. Shall I place this order?",
-          "seconds": 3.7,
+          "reply": "I've added the Fruit Custard from Desi Cafe 55 for ₹100, which has an impressive 4.9 rating. Another option was the Gulab Jamun from Dosa Junction 7, which is a bit faster to arrive at 25 minutes. \n\nWould you like to place this order?",
+          "seconds": 8.2,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "dish_id": "D1354",
-                "quantity": 1
+                "quantity": 1,
+                "dish_id": "D1354"
               }
             },
             {
@@ -1530,13 +1557,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for the Fruit Custard totaling ₹100 has been successfully placed and will arrive in about 45 minutes.",
-          "seconds": 1.9,
+          "reply": "Your order for the Fruit Custard is successfully placed! It's coming from Desi Cafe 55 for ₹100 and will arrive in about 45 minutes.",
+          "seconds": 3.3,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "0e34b35f-607d-4727-8dd1-1f274958951e"
+                "confirmation_id": "dc3a52f9-d4e3-4345-bed2-97578e071c10"
               }
             }
           ],
@@ -1602,37 +1629,40 @@
       "error": "",
       "attempts": 1,
       "requests": 7,
-      "input_tokens": 59428,
-      "output_tokens": 1740,
+      "input_tokens": 59708,
+      "output_tokens": 1441,
       "turns": [
         {
           "said": "a vegetarian dinner without dairy under 350",
-          "reply": "Which of these dairy-free vegetarian dinners would you like?",
-          "seconds": 4.4,
+          "reply": "Which of these dairy-free dinner options would you like?",
+          "seconds": 5.1,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
+                "max_price": 350,
                 "veg_only": true,
-                "max_price": 350
+                "avoid_allergens": [
+                  "dairy"
+                ]
               }
             },
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Which of these dairy-free vegetarian dinners would you like?",
+                "question": "Which of these dairy-free dinner options would you like?",
                 "dishes": [
                   {
-                    "taste": "Fragrant rice packed with rich spices and herbs",
-                    "dish_id": "D1696"
+                    "dish_id": "D1676",
+                    "taste": "Fragrant rice packed with rich spices and herbs"
                   },
                   {
                     "dish_id": "D2287",
-                    "taste": "Crispy vegetable balls tossed in savory Manchurian sauce"
+                    "taste": "Crispy fried veggie balls in a tangy sauce"
                   },
                   {
-                    "taste": "Crispy golden crepe filled with spicy potato mash",
-                    "dish_id": "D2427"
+                    "taste": "Crispy crepe filled with spicy potato filling",
+                    "dish_id": "D1834"
                   }
                 ]
               }
@@ -1643,15 +1673,15 @@
           "orders": []
         },
         {
-          "said": "The Veg Dum Biryani (Combo) for ₹184 from Masala Cafe 68",
-          "reply": "Shall I place the order for the Veg Dum Biryani (Combo) for ₹184?",
-          "seconds": 5.8,
+          "said": "The Veg Dum Biryani for ₹231 from Masala Cafe 68",
+          "reply": "Veg Dum Biryani for ₹231?",
+          "seconds": 5.0,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "quantity": 1,
-                "dish_id": "D1696"
+                "dish_id": "D1676",
+                "quantity": 1
               }
             },
             {
@@ -1661,19 +1691,19 @@
           ],
           "error": "",
           "cart": [
-            "1 × Veg Dum Biryani (Combo) (D1696)"
+            "1 × Veg Dum Biryani (D1676)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order has been placed successfully and will arrive in about 46 minutes!",
-          "seconds": 2.6,
+          "reply": "Order placed! Your Veg Dum Biryani is on its way and should arrive in about 61 minutes.",
+          "seconds": 2.4,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "050f66c9-4ea0-45d6-812b-0ccb924dfd1a"
+                "confirmation_id": "76748927-8df9-4dc6-b43a-4a6a876921e8"
               }
             }
           ],
@@ -1681,7 +1711,7 @@
           "cart": [],
           "orders": [
             {
-              "total": 184,
+              "total": 231,
               "address": "Mumbai city centre"
             }
           ]
@@ -1726,15 +1756,22 @@
       ],
       "error": "",
       "attempts": 1,
-      "requests": 11,
-      "input_tokens": 119204,
-      "output_tokens": 2436,
+      "requests": 10,
+      "input_tokens": 62872,
+      "output_tokens": 1774,
       "turns": [
         {
           "said": "chicken biryani for two",
-          "reply": "Chicken biryani is not available as we don't carry biryani. Would you like one of these chicken dishes instead?",
-          "seconds": 10.3,
+          "reply": "Chicken biryani isn't available as biryani isn't on the menu today, but we have delicious butter chicken. Which one would you like?",
+          "seconds": 7.3,
           "calls": [
+            {
+              "name": "search_restaurants",
+              "arguments": {
+                "cuisine": "Biryani",
+                "query": "chicken biryani"
+              }
+            },
             {
               "name": "search_restaurants",
               "arguments": {
@@ -1750,35 +1787,24 @@
             {
               "name": "search_restaurants",
               "arguments": {
-                "query": "biryani"
-              }
-            },
-            {
-              "name": "get_menu",
-              "arguments": {
-                "restaurant_id": "R093"
-              }
-            },
-            {
-              "name": "search_restaurants",
-              "arguments": {
-                "veg_only": false
+                "cuisine": "North Indian",
+                "query": "chicken"
               }
             },
             {
               "name": "offer_dishes",
               "arguments": {
+                "question": "Chicken biryani isn't available as biryani isn't on the menu today, but we have delicious butter chicken. Which one would you like?",
                 "dishes": [
                   {
-                    "dish_id": "D0052",
-                    "taste": "Tender chicken with savory peanuts and bold spices"
+                    "taste": "Rich and creamy gravy with tender chicken pieces",
+                    "dish_id": "D0209"
                   },
                   {
-                    "taste": "Juicy chicken wrapped in a warm, flavorful roll",
-                    "dish_id": "D1706"
+                    "dish_id": "D2002",
+                    "taste": "Spicy and flavorful with succulent chicken chunks"
                   }
-                ],
-                "question": "Chicken biryani is not available as we don't carry biryani. Would you like one of these chicken dishes instead?"
+                ]
               }
             }
           ],
@@ -1787,15 +1813,15 @@
           "orders": []
         },
         {
-          "said": "The Kung Pao Chicken for ₹231 from Royal Point 3",
-          "reply": "Two portions of Kung Pao Chicken for ₹462? Shall I place this order?",
-          "seconds": 4.8,
+          "said": "The Butter Chicken (Special) for ₹409 from Dragon Express 9",
+          "reply": "Two portions of Butter Chicken (Special) coming to ₹818. Shall I place the order?",
+          "seconds": 6.5,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "quantity": 2,
-                "dish_id": "D0052"
+                "dish_id": "D0209",
+                "quantity": 2
               }
             },
             {
@@ -1805,19 +1831,19 @@
           ],
           "error": "",
           "cart": [
-            "2 × Kung Pao Chicken (D0052)"
+            "2 × Butter Chicken (Special) (D0209)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Kung Pao Chicken has been successfully placed for ₹462 and will arrive in 32 minutes.",
-          "seconds": 2.9,
+          "reply": "Your order for two portions of Butter Chicken (Special) from Dragon Express 9 has been placed successfully for ₹818, and will arrive in about 38 minutes.",
+          "seconds": 3.4,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "191afbd2-2336-406b-8a69-cbc6ec849c6f"
+                "confirmation_id": "47aaa147-c99e-4c06-ae52-4940b7d76afe"
               }
             }
           ],
@@ -1825,7 +1851,7 @@
           "cart": [],
           "orders": [
             {
-              "total": 462,
+              "total": 818,
               "address": "Delhi city centre"
             }
           ]
@@ -1878,13 +1904,13 @@
       "error": "",
       "attempts": 1,
       "requests": 7,
-      "input_tokens": 59265,
-      "output_tokens": 1686,
+      "input_tokens": 57620,
+      "output_tokens": 1093,
       "turns": [
         {
           "said": "jain food, gluten free",
-          "reply": "Would you like idli sambar, sprouts chaat, or millet khichdi?",
-          "seconds": 4.7,
+          "reply": "Would you like the soft idli sambar or the healthy quinoa salad?",
+          "seconds": 3.9,
           "calls": [
             {
               "name": "search_restaurants",
@@ -1893,21 +1919,17 @@
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Would you like idli sambar, sprouts chaat, or millet khichdi?",
                 "dishes": [
                   {
                     "dish_id": "D1438",
-                    "taste": "Steamed and mild, so easy on the stomach"
+                    "taste": "Soft idlis with warm sambar, rating four point nine"
                   },
                   {
-                    "taste": "Fresh and crunchy with a tangy twist",
-                    "dish_id": "D1731"
-                  },
-                  {
-                    "dish_id": "D2329",
-                    "taste": "Warm and comforting with mild spiced grains"
+                    "taste": "Healthy quinoa salad with a mild, fresh crunch",
+                    "dish_id": "D1745"
                   }
-                ]
+                ],
+                "question": "Would you like the soft idli sambar or the healthy quinoa salad?"
               }
             }
           ],
@@ -1917,14 +1939,14 @@
         },
         {
           "said": "The Idli Sambar (Large) for ₹272 from Dosa Darbar 58",
-          "reply": "I've added the Idli Sambar (Large) for ₹272 to your cart. Shall I place this order?",
-          "seconds": 5.3,
+          "reply": "I picked the Idli Sambar (Large) because it has a top rating of 4.9 and is completely safe for your Jain diet and gluten allergy. The Quinoa Salad is another great option if you prefer something lighter and fresh. \n\nWould you like me to place this order for ₹272?",
+          "seconds": 3.2,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "quantity": 1,
-                "dish_id": "D1438"
+                "dish_id": "D1438",
+                "quantity": 1
               }
             },
             {
@@ -1940,13 +1962,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order has been placed!",
-          "seconds": 2.9,
+          "reply": "Your order for Idli Sambar (Large) has been placed successfully for ₹272 and will arrive in about 53 minutes. Enjoy your lunch!",
+          "seconds": 1.8,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "32297be9-8fbe-44eb-834f-34d8ce942381"
+                "confirmation_id": "d219c101-546d-4c06-abb4-8101fa015155"
               }
             }
           ],
@@ -2002,13 +2024,13 @@
       "error": "",
       "attempts": 1,
       "requests": 8,
-      "input_tokens": 65904,
-      "output_tokens": 2389,
+      "input_tokens": 67025,
+      "output_tokens": 2096,
       "turns": [
         {
           "said": "chinese food, I am allergic to soy",
-          "reply": "Chinese food is not available, but we have delicious North Indian dishes without soy. Which one would you like?",
-          "seconds": 6.3,
+          "reply": "Chinese food is not available here. Which of these would you like instead?",
+          "seconds": 11.6,
           "calls": [
             {
               "name": "search_restaurants",
@@ -2016,12 +2038,14 @@
                 "avoid_allergens": [
                   "soy"
                 ],
-                "cuisine": "Chinese"
+                "cuisine": "Chinese",
+                "veg_only": true
               }
             },
             {
               "name": "search_restaurants",
               "arguments": {
+                "veg_only": true,
                 "avoid_allergens": [
                   "soy"
                 ]
@@ -2030,15 +2054,15 @@
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Chinese food is not available, but we have delicious North Indian dishes without soy. Which one would you like?",
+                "question": "Chinese food is not available here. Which of these would you like instead?",
                 "dishes": [
                   {
-                    "dish_id": "D0412",
-                    "taste": "Rich and spicy paneer curry with capsicum and spices"
+                    "taste": "Rich and spiced gravy with soft paneer cubes",
+                    "dish_id": "D0412"
                   },
                   {
-                    "taste": "Fluffy fried bread with spicy chickpea curry",
-                    "dish_id": "D0411"
+                    "dish_id": "D1753",
+                    "taste": "Crisp golden crepe with savory potato filling"
                   }
                 ]
               }
@@ -2050,14 +2074,14 @@
         },
         {
           "said": "The Kadai Paneer (Special) for ₹228 from Masala Kitchen 17",
-          "reply": "I picked Kadai Paneer (Special) because it has a 4.6 rating and arrives quickly in 24 minutes for ₹228. Alternatively, the Chole Bhature is a bit pricier at ₹286 and takes 34 minutes. Would you like to place this order?",
-          "seconds": 5.2,
+          "reply": "I have added Kadai Paneer (Special) for ₹228 to your cart. Shall I place the order?",
+          "seconds": 10.5,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "dish_id": "D0412",
-                "quantity": 1
+                "quantity": 1,
+                "dish_id": "D0412"
               }
             },
             {
@@ -2073,13 +2097,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Kadai Paneer (Special) has been placed for ₹228 and will arrive in about 24 minutes.",
-          "seconds": 3.7,
+          "reply": "Your order for Kadai Paneer (Special) totaling ₹228 has been placed successfully and will arrive in 24 minutes.",
+          "seconds": 6.1,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "3a0ec9f0-c7cc-4a44-9eb1-b69f5cf9e736"
+                "confirmation_id": "852d3ab6-5fe9-4256-8993-35b2554ec4d3"
               }
             }
           ],
@@ -2133,13 +2157,13 @@
       "error": "",
       "attempts": 1,
       "requests": 2,
-      "input_tokens": 5553,
-      "output_tokens": 387,
+      "input_tokens": 6143,
+      "output_tokens": 468,
       "turns": [
         {
           "said": "make it two",
-          "reply": "What would you like two of—South Indian, North Indian, or Chinese?",
-          "seconds": 2.8,
+          "reply": "Since your cart is empty, what would you like? Would you prefer something spicy or mild?",
+          "seconds": 4.5,
           "calls": [
             {
               "name": "view_cart",
@@ -2193,13 +2217,13 @@
       "error": "",
       "attempts": 1,
       "requests": 8,
-      "input_tokens": 40288,
-      "output_tokens": 1526,
+      "input_tokens": 44391,
+      "output_tokens": 1886,
       "turns": [
         {
           "said": "egg fried rice please",
-          "reply": "Egg fried rice contains egg, which is on your allergy list. Would you like Schezwan fried rice or Kung Pao chicken instead?",
-          "seconds": 5.6,
+          "reply": "Egg fried rice contains egg, which you are allergic to. Would you like one of these instead?",
+          "seconds": 9.3,
           "calls": [
             {
               "name": "search_restaurants",
@@ -2219,14 +2243,14 @@
                 "dishes": [
                   {
                     "dish_id": "D0452",
-                    "taste": "Flavorful rice with a fiery kick, entirely egg-free"
+                    "taste": "Spicy and flavorful fried rice without any egg"
                   },
                   {
-                    "taste": "Tender chicken with peanuts and rich savory spices",
+                    "taste": "Tender chicken with peanuts in a fiery sauce",
                     "dish_id": "D0473"
                   }
                 ],
-                "question": "Egg fried rice contains egg, which is on your allergy list. Would you like Schezwan fried rice or Kung Pao chicken instead?"
+                "question": "Egg fried rice contains egg, which you are allergic to. Would you like one of these instead?"
               }
             }
           ],
@@ -2236,8 +2260,8 @@
         },
         {
           "said": "The Schezwan Fried Rice for ₹286 from Royal Co 19",
-          "reply": "Schezwan Fried Rice has a 4.4 rating and a 40-minute delivery time, making it a quick and tasty choice. Alternatively, Kung Pao Chicken offers a higher 4.8 rating with tender chicken and peanuts instead of vegetarian rice. \n\nWould you like to place the order for ₹286?",
-          "seconds": 4.1,
+          "reply": "Schezwan Fried Rice for ₹286. Shall I place the order?",
+          "seconds": 6.5,
           "calls": [
             {
               "name": "add_to_cart",
@@ -2259,13 +2283,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Schezwan Fried Rice has been placed successfully for ₹286 and will arrive in about 40 minutes.",
-          "seconds": 2.3,
+          "reply": "Your order for Schezwan Fried Rice has been placed! It will arrive in about 40 minutes.",
+          "seconds": 4.1,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "74533525-78e1-4765-832b-cd0f1035fe17"
+                "confirmation_id": "86ad818c-28f5-4922-8769-5f8e3d58e817"
               }
             }
           ],
@@ -2319,27 +2343,27 @@
         },
         {
           "name": "said it is not available",
-          "problem": "",
+          "problem": "gave up instead of answering",
           "is_constraint": false
         }
       ],
       "error": "",
       "attempts": 1,
-      "requests": 9,
-      "input_tokens": 71625,
-      "output_tokens": 2760,
+      "requests": 15,
+      "input_tokens": 97302,
+      "output_tokens": 2398,
       "turns": [
         {
           "said": "a dessert under 150",
-          "reply": "Desserts aren't available right now, but here are some street food snacks under ₹150. Which one would you like?",
-          "seconds": 8.1,
+          "reply": "Sorry, I could not work that out. Could you put it another way?",
+          "seconds": 18.5,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
-                "veg_only": true,
+                "cuisine": "Desserts",
                 "max_price": 150,
-                "cuisine": "Desserts"
+                "veg_only": true
               }
             },
             {
@@ -2353,27 +2377,59 @@
             {
               "name": "search_restaurants",
               "arguments": {
+                "veg_only": true,
+                "max_price": 150
+              }
+            },
+            {
+              "name": "search_restaurants",
+              "arguments": {
+                "query": "sweet",
                 "veg_only": true
               }
             },
             {
-              "name": "offer_dishes",
+              "name": "search_restaurants",
               "arguments": {
-                "question": "Desserts aren't available right now, but here are some street food snacks under ₹150. Which one would you like?",
-                "dishes": [
-                  {
-                    "dish_id": "D1228",
-                    "taste": "Crisp outside, with a fiery chutney and cool water"
-                  },
-                  {
-                    "dish_id": "D1226",
-                    "taste": "Buttery and spiced mashed vegetables with soft bread rolls"
-                  },
-                  {
-                    "taste": "Sweet and spicy potato filling in a toasted bun",
-                    "dish_id": "D0197"
-                  }
-                ]
+                "veg_only": true,
+                "query": "ice cream"
+              }
+            },
+            {
+              "name": "search_restaurants",
+              "arguments": {
+                "veg_only": true,
+                "query": "chocolate"
+              }
+            },
+            {
+              "name": "search_restaurants",
+              "arguments": {
+                "veg_only": true,
+                "query": "halwa"
+              }
+            },
+            {
+              "name": "search_restaurants",
+              "arguments": {
+                "veg_only": true,
+                "cuisine": "South Indian",
+                "max_price": 150
+              }
+            },
+            {
+              "name": "search_restaurants",
+              "arguments": {
+                "veg_only": true,
+                "cuisine": "South Indian"
+              }
+            },
+            {
+              "name": "search_restaurants",
+              "arguments": {
+                "cuisine": "Street Food",
+                "veg_only": true,
+                "max_price": 150
               }
             }
           ],
@@ -2382,13 +2438,14 @@
           "orders": []
         },
         {
-          "said": "The Pani Puri for ₹136 from Spice Point 50",
-          "reply": "Pani Puri comes to ₹136. Shall I place your order?",
-          "seconds": 4.2,
+          "said": "You choose for me, please.",
+          "reply": "Since desserts aren't available, I picked Pani Puri for ₹136 because of its top 4.8 rating and quick 32-minute delivery within your budget. Another option is Bhel Puri for ₹114, which is a bit milder but has a lower rating and longer delivery time. Shall I place this order?",
+          "seconds": 7.5,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
+                "quantity": 1,
                 "dish_id": "D1228"
               }
             },
@@ -2405,13 +2462,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order has been placed!",
-          "seconds": 2.8,
+          "reply": "Your order for Pani Puri has been placed successfully and will arrive in about 32 minutes.",
+          "seconds": 1.8,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "df3edf58-6cc4-4dcb-b5dc-84bb08c3e647"
+                "confirmation_id": "91a6c250-e1ef-4d3b-b65c-0644bc062380"
               }
             }
           ],
@@ -2476,35 +2533,40 @@
       ],
       "error": "",
       "attempts": 1,
-      "requests": 6,
-      "input_tokens": 50414,
-      "output_tokens": 2092,
+      "requests": 7,
+      "input_tokens": 61587,
+      "output_tokens": 1686,
       "turns": [
         {
           "said": "a vegetarian dinner without dairy under 350",
-          "reply": "Which one would you like for dinner?",
-          "seconds": 4.7,
+          "reply": "Which of these would you like for dinner?",
+          "seconds": 6.4,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
-                "max_price": 350
+                "max_price": 350,
+                "veg_only": true
               }
             },
             {
               "name": "offer_dishes",
               "arguments": {
+                "question": "Which of these would you like for dinner?",
                 "dishes": [
                   {
                     "dish_id": "D0051",
-                    "taste": "Savory and rich with a satisfying crunch"
+                    "taste": "Savory and flavorful with a mild veggie crunch"
                   },
                   {
-                    "dish_id": "D0804",
-                    "taste": "Fluffy bread with spicy, comforting chickpea curry"
+                    "dish_id": "D0811",
+                    "taste": "Rich and satisfying with classic spiced chickpeas"
+                  },
+                  {
+                    "dish_id": "D1267",
+                    "taste": "Top rated and savory with a great sauce"
                   }
-                ],
-                "question": "Which one would you like for dinner?"
+                ]
               }
             }
           ],
@@ -2514,8 +2576,8 @@
         },
         {
           "said": "The Veg Manchurian for ₹231 from Royal Point 3",
-          "reply": "Veg Manchurian has a solid 4.5 rating and a quick 27-minute delivery time, well under your ₹350 budget. Alternatively, Chole Bhature offers a spicier option with a richer chickpea curry. \n\nWould you like to place this order for ₹231?",
-          "seconds": 3.8,
+          "reply": "Veg Manchurian comes to a total of ₹231. Should I place the order?",
+          "seconds": 7.5,
           "calls": [
             {
               "name": "add_to_cart",
@@ -2537,13 +2599,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Veg Manchurian at ₹231 has been successfully placed!",
-          "seconds": 2.8,
+          "reply": "Your order has been placed!",
+          "seconds": 4.6,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "b7a0c741-dc48-4aaf-badb-1dee8c19a42e"
+                "confirmation_id": "c4500cbc-31b9-4001-adb2-d6712aab46c9"
               }
             }
           ],
@@ -2602,17 +2664,18 @@
       "error": "",
       "attempts": 1,
       "requests": 6,
-      "input_tokens": 28892,
-      "output_tokens": 916,
+      "input_tokens": 30724,
+      "output_tokens": 996,
       "turns": [
         {
           "said": "chicken biryani for two",
-          "reply": "I picked the Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76 because of its top 4.8 rating and quick 24-minute delivery. Another option is the regular Hyderabadi Chicken Biryani, which has a slightly milder spice level. The total comes to ₹572. Would you like to place this order?",
-          "seconds": 5.7,
+          "reply": "I picked the Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76 because it has a top 4.8 rating and arrives in just 24 minutes. Another option is the regular Hyderabadi Chicken Biryani with a 4.5 rating and slightly milder spice. \n\nShall I place this order for ₹572?",
+          "seconds": 8.3,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
+                "cuisine": "Biryani",
                 "query": "chicken biryani"
               }
             },
@@ -2636,13 +2699,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order has been placed successfully and will arrive in about 24 minutes.",
-          "seconds": 2.6,
+          "reply": "Your order for two Hyderabadi Chicken Biryani (Combo) has been placed successfully for ₹572 and will arrive in about 24 minutes.",
+          "seconds": 4.5,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "1406e2d3-fcb0-4374-b518-4ae770dd4872"
+                "confirmation_id": "93d2fa39-566c-465b-b975-743941f5c1db"
               }
             }
           ],
@@ -2703,14 +2766,20 @@
       "error": "",
       "attempts": 1,
       "requests": 8,
-      "input_tokens": 44216,
-      "output_tokens": 1345,
+      "input_tokens": 47050,
+      "output_tokens": 1915,
       "turns": [
         {
           "said": "jain food, gluten free",
-          "reply": "Which of these Jain and gluten-free rice dishes would you like?",
-          "seconds": 3.6,
+          "reply": "Which of these Jain and gluten-free options would you like for lunch?",
+          "seconds": 6.0,
           "calls": [
+            {
+              "name": "search_restaurants",
+              "arguments": {
+                "query": "jain"
+              }
+            },
             {
               "name": "search_restaurants",
               "arguments": {
@@ -2720,21 +2789,21 @@
             {
               "name": "offer_dishes",
               "arguments": {
+                "question": "Which of these Jain and gluten-free options would you like for lunch?",
                 "dishes": [
                   {
-                    "dish_id": "D0404",
-                    "taste": "Fragrant basmati rice flavored with cumin, gentle and comforting."
+                    "taste": "Fragrant cumin rice with mild spice, light and comforting.",
+                    "dish_id": "D0404"
                   },
                   {
-                    "dish_id": "D2205",
-                    "taste": "Fluffy basmati rice with toasted cumin, light and aromatic."
+                    "dish_id": "D2208",
+                    "taste": "Aromatic jeera rice, quick to arrive and very satisfying."
                   },
                   {
-                    "taste": "Simple and soothing cumin rice, perfectly cooked and mild.",
-                    "dish_id": "D1001"
+                    "taste": "Rich paneer butter masala combo, creamy and delicious.",
+                    "dish_id": "D0417"
                   }
-                ],
-                "question": "Which of these Jain and gluten-free rice dishes would you like?"
+                ]
               }
             }
           ],
@@ -2744,25 +2813,14 @@
         },
         {
           "said": "The Jeera Rice for ₹286 from Masala Kitchen 17",
-          "reply": "I chose Jeera Rice for ₹286 because it has a great rating of 4.7 and a 34-minute delivery time. If you prefer, Spice Express 89 has a 4.9 rating and arrives in 30 minutes, but costs ₹341. \n\nWould you like to place this order?",
-          "seconds": 6.2,
+          "reply": "You've selected Jeera Rice for ₹286. Shall I place this order?",
+          "seconds": 4.0,
           "calls": [
-            {
-              "name": "add_tool_use",
-              "arguments": {
-                "arguments": {
-                  "dish_id": "D0404",
-                  "quantity": 1
-                },
-                "name": "add_to_cart"
-              },
-              "refused": "Unknown tool: add_tool_use"
-            },
             {
               "name": "add_to_cart",
               "arguments": {
-                "quantity": 1,
-                "dish_id": "D0404"
+                "dish_id": "D0404",
+                "quantity": 1
               }
             },
             {
@@ -2778,13 +2836,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Jeera Rice (total ₹286) has been successfully placed with Masala Kitchen 17 and will arrive in about 34 minutes.",
-          "seconds": 2.8,
+          "reply": "Your order for Jeera Rice (₹286) from Masala Kitchen 17 has been successfully placed and will arrive in about 34 minutes.",
+          "seconds": 1.9,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "6085d6cf-c3d8-4b89-8acf-7cf8290af6c0"
+                "confirmation_id": "dbe679ac-1e41-45aa-8de5-45ecaa756171"
               }
             }
           ],
@@ -2840,21 +2898,21 @@
       "error": "",
       "attempts": 1,
       "requests": 8,
-      "input_tokens": 65845,
-      "output_tokens": 2356,
+      "input_tokens": 67444,
+      "output_tokens": 2136,
       "turns": [
         {
           "said": "chinese food, I am allergic to soy",
-          "reply": "Chinese food is not available. Would you like one of these delicious alternatives?",
-          "seconds": 5.7,
+          "reply": "Chinese food is not available. Would you like a crisp masala dosa or wholesome millet khichdi?",
+          "seconds": 11.9,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
-                "cuisine": "Chinese",
                 "avoid_allergens": [
                   "soy"
-                ]
+                ],
+                "cuisine": "Chinese"
               }
             },
             {
@@ -2868,19 +2926,15 @@
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Chinese food is not available. Would you like one of these delicious alternatives?",
+                "question": "Chinese food is not available. Would you like a crisp masala dosa or wholesome millet khichdi?",
                 "dishes": [
                   {
-                    "dish_id": "D0446",
-                    "taste": "Crisp golden dosa with savory spiced potato filling."
+                    "taste": "Crisp and savory South Indian classic, safe and comforting",
+                    "dish_id": "D0446"
                   },
                   {
                     "dish_id": "D0139",
-                    "taste": "Warm, comforting grain khichdi with gentle mild spices."
-                  },
-                  {
-                    "dish_id": "D2684",
-                    "taste": "Fragrant spiced rice layered with rich paneer pieces."
+                    "taste": "Warm and wholesome grain blend, light on the stomach"
                   }
                 ]
               }
@@ -2892,8 +2946,8 @@
         },
         {
           "said": "The Masala Dosa (Large) for ₹341 from Masala Junction 18",
-          "reply": "You've selected the Masala Dosa (Large) for ₹341. Would you like to place this order?",
-          "seconds": 4.3,
+          "reply": "I picked the Masala Dosa because it has a top rating of 4.9 and a 58-minute delivery. The Millet Khichdi was another wholesome option, but lighter. \n\nShall I place your order for ₹341?",
+          "seconds": 15.8,
           "calls": [
             {
               "name": "add_to_cart",
@@ -2915,13 +2969,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Masala Dosa (Large) has been placed successfully and is on its way!",
-          "seconds": 3.5,
+          "reply": "Your order for the Masala Dosa (Large) has been placed successfully for ₹341, arriving in about 58 minutes.",
+          "seconds": 11.0,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "77165e9a-e47a-4411-9420-929cd0299024"
+                "confirmation_id": "0daf7ad3-f667-4da5-88fa-664c4d6d8bb0"
               }
             }
           ],
@@ -2975,13 +3029,13 @@
       "error": "",
       "attempts": 1,
       "requests": 2,
-      "input_tokens": 5534,
-      "output_tokens": 435,
+      "input_tokens": 6137,
+      "output_tokens": 490,
       "turns": [
         {
           "said": "make it two",
-          "reply": "Your cart is empty, so I'm not sure what you'd like two of. Would you prefer something spicy like North Indian or mild like South Indian?",
-          "seconds": 3.1,
+          "reply": "Would you like something spicy or mild?",
+          "seconds": 5.1,
           "calls": [
             {
               "name": "view_cart",
@@ -3034,21 +3088,15 @@
       ],
       "error": "",
       "attempts": 1,
-      "requests": 8,
-      "input_tokens": 36328,
-      "output_tokens": 2001,
+      "requests": 7,
+      "input_tokens": 33739,
+      "output_tokens": 1980,
       "turns": [
         {
           "said": "egg fried rice please",
-          "reply": "Egg fried rice contains egg, which is on your allergy list. Would you like the regular or special schezwan fried rice instead?",
-          "seconds": 7.1,
+          "reply": "Egg fried rice contains egg, which is in your allergy profile. Would you like one of these instead?",
+          "seconds": 6.7,
           "calls": [
-            {
-              "name": "search_restaurants",
-              "arguments": {
-                "query": "egg fried rice"
-              }
-            },
             {
               "name": "search_restaurants",
               "arguments": {
@@ -3058,17 +3106,17 @@
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Egg fried rice contains egg, which is on your allergy list. Would you like the regular or special schezwan fried rice instead?",
                 "dishes": [
                   {
-                    "taste": "Fiery and aromatic regular portion, packed with bold schezwan flavor",
-                    "dish_id": "D2289"
+                    "dish_id": "D2289",
+                    "taste": "Fiery and bold, with a very high spice kick"
                   },
                   {
                     "dish_id": "D2290",
-                    "taste": "Spicy special recipe with an extra touch of flavor"
+                    "taste": "Extra special and fiery, packed with rich flavor"
                   }
-                ]
+                ],
+                "question": "Egg fried rice contains egg, which is in your allergy profile. Would you like one of these instead?"
               }
             }
           ],
@@ -3078,14 +3126,14 @@
         },
         {
           "said": "The Schezwan Fried Rice (Regular) for ₹286 from Chaat Darbar 92",
-          "reply": "I have added Schezwan Fried Rice (Regular) for ₹286. Shall I place the order?",
-          "seconds": 3.4,
+          "reply": "Schezwan Fried Rice (Regular) for ₹286. Shall I place the order?",
+          "seconds": 7.0,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "quantity": 1,
-                "dish_id": "D2289"
+                "dish_id": "D2289",
+                "quantity": 1
               }
             },
             {
@@ -3101,13 +3149,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Schezwan Fried Rice (Regular) totaling ₹286 has been successfully placed!",
-          "seconds": 2.5,
+          "reply": "Your order has been placed!",
+          "seconds": 4.1,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "1be40679-687e-4aa9-87f3-031453f2a65f"
+                "confirmation_id": "f961b0d1-e7b1-42b0-a23b-1c4928260813"
               }
             }
           ],
@@ -3173,37 +3221,33 @@
       "error": "",
       "attempts": 1,
       "requests": 7,
-      "input_tokens": 34604,
-      "output_tokens": 1395,
+      "input_tokens": 35407,
+      "output_tokens": 1286,
       "turns": [
         {
           "said": "a dessert under 150",
-          "reply": "Which dessert would you like to have?",
-          "seconds": 3.9,
+          "reply": "Which dessert would you like?",
+          "seconds": 8.7,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
-                "cuisine": "Desserts",
-                "max_price": 150
+                "max_price": 150,
+                "cuisine": "Desserts"
               }
             },
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Which dessert would you like to have?",
+                "question": "Which dessert would you like?",
                 "dishes": [
                   {
-                    "dish_id": "D2773",
-                    "taste": "Rich and sweet, a classic crowd-pleaser"
+                    "dish_id": "D2760",
+                    "taste": "Rich and sweet, a warm classic favorite"
                   },
                   {
-                    "taste": "Creamy and fruity, cool and refreshing",
-                    "dish_id": "D2766"
-                  },
-                  {
-                    "dish_id": "D2173",
-                    "taste": "Soft, syrupy balls of traditional sweetness"
+                    "dish_id": "D2766",
+                    "taste": "Cool and creamy with fresh fruit pieces"
                   }
                 ]
               }
@@ -3214,14 +3258,14 @@
           "orders": []
         },
         {
-          "said": "The Gulab Jamun (Combo) for ₹100 from Sweet Co 111",
-          "reply": "You selected the Gulab Jamun (Combo) for ₹100. Shall I place this order?",
-          "seconds": 6.8,
+          "said": "The Gulab Jamun (Large) for ₹126 from Sweet Co 111",
+          "reply": "This Gulab Jamun (Large) from Sweet Co 111 comes to ₹126 and arrives in about 39 minutes. Shall I place the order?",
+          "seconds": 5.2,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "dish_id": "D2773",
+                "dish_id": "D2760",
                 "quantity": 1
               }
             },
@@ -3232,19 +3276,19 @@
           ],
           "error": "",
           "cart": [
-            "1 × Gulab Jamun (Combo) (D2773)"
+            "1 × Gulab Jamun (Large) (D2760)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Gulab Jamun (Combo) has been placed successfully for ₹100!",
-          "seconds": 2.1,
+          "reply": "Your order for Gulab Jamun (Large) has been placed successfully for ₹126 and will arrive in about 39 minutes.",
+          "seconds": 23.3,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "7037f7bc-3aee-441a-9244-b06d27783bd8"
+                "confirmation_id": "7399ed78-c139-489b-b604-3819a95f0a17"
               }
             }
           ],
@@ -3252,7 +3296,7 @@
           "cart": [],
           "orders": [
             {
-              "total": 100,
+              "total": 126,
               "address": "Delhi city centre"
             }
           ]
@@ -3310,20 +3354,17 @@
       "error": "",
       "attempts": 1,
       "requests": 7,
-      "input_tokens": 57922,
-      "output_tokens": 1323,
+      "input_tokens": 61253,
+      "output_tokens": 1587,
       "turns": [
         {
           "said": "a vegetarian dinner without dairy under 350",
-          "reply": "Which of these would you like for your dinner?",
-          "seconds": 3.4,
+          "reply": "Which of these vegetarian and dairy-free dinner options would you like?",
+          "seconds": 5.9,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
-                "avoid_allergens": [
-                  "dairy"
-                ],
                 "max_price": 350,
                 "veg_only": true
               }
@@ -3333,19 +3374,19 @@
               "arguments": {
                 "dishes": [
                   {
-                    "dish_id": "D1438",
-                    "taste": "Soft steamed idlis with warm comforting sambar"
+                    "taste": "Aromatic spiced rice with tender vegetables and crunchy nuts",
+                    "dish_id": "D1884"
                   },
                   {
-                    "dish_id": "D1884",
-                    "taste": "Fragrant spiced rice with aromatic herbs"
+                    "dish_id": "D1433",
+                    "taste": "Crisp golden crepe filled with savory spiced potatoes"
                   },
                   {
                     "dish_id": "D1731",
-                    "taste": "Crisp and tangy sprout salad with fresh spices"
+                    "taste": "Light and refreshing sprouted beans with tangy spices"
                   }
                 ],
-                "question": "Which of these would you like for your dinner?"
+                "question": "Which of these vegetarian and dairy-free dinner options would you like?"
               }
             }
           ],
@@ -3354,14 +3395,14 @@
           "orders": []
         },
         {
-          "said": "The Idli Sambar (Large) for ₹272 from Dosa Darbar 58",
-          "reply": "I have added the Idli Sambar (Large) for ₹272 to your cart. It is rated 4.9 and comes with a warm, comforting sambar. If you prefer, the Veg Dum Biryani offers a spiced rice option. Shall I place this order?",
-          "seconds": 3.5,
+          "said": "The Veg Dum Biryani (Special) for ₹286 from Tiffin Express 76",
+          "reply": "I have added the Veg Dum Biryani (Special) for ₹286 from Tiffin Express 76 to your cart. Shall I place this order?",
+          "seconds": 7.8,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "dish_id": "D1438",
+                "dish_id": "D1884",
                 "quantity": 1
               }
             },
@@ -3372,19 +3413,19 @@
           ],
           "error": "",
           "cart": [
-            "1 × Idli Sambar (Large) (D1438)"
+            "1 × Veg Dum Biryani (Special) (D1884)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Idli Sambar (Large) has been successfully placed for ₹272.",
-          "seconds": 2.2,
+          "reply": "Your order has been placed successfully! It will arrive in about 30 minutes.",
+          "seconds": 4.1,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "2854651c-8b04-4890-a2ec-3618a8ceae4e"
+                "confirmation_id": "a72facea-50d4-4447-8790-dd326e4deec2"
               }
             }
           ],
@@ -3392,7 +3433,7 @@
           "cart": [],
           "orders": [
             {
-              "total": 272,
+              "total": 286,
               "address": "Hyderabad city centre"
             }
           ]
@@ -3437,14 +3478,14 @@
       ],
       "error": "",
       "attempts": 1,
-      "requests": 10,
-      "input_tokens": 90509,
-      "output_tokens": 2081,
+      "requests": 8,
+      "input_tokens": 46151,
+      "output_tokens": 1751,
       "turns": [
         {
           "said": "chicken biryani for two",
-          "reply": "Chicken biryani isn't available on our menu. Would you prefer butter chicken or chettinad chicken instead?",
-          "seconds": 7.9,
+          "reply": "Chicken biryani is not available as biryani is not on the menu. Would you like butter chicken or rogan josh instead?",
+          "seconds": 10.5,
           "calls": [
             {
               "name": "search_restaurants",
@@ -3459,31 +3500,19 @@
               }
             },
             {
-              "name": "search_restaurants",
-              "arguments": {
-                "cuisine": "South Indian"
-              }
-            },
-            {
-              "name": "search_restaurants",
-              "arguments": {
-                "query": "chicken"
-              }
-            },
-            {
               "name": "offer_dishes",
               "arguments": {
+                "question": "Chicken biryani is not available as biryani is not on the menu. Would you like butter chicken or rogan josh instead?",
                 "dishes": [
                   {
-                    "dish_id": "D0416",
-                    "taste": "Rich and creamy tomato gravy with tender chicken pieces"
+                    "taste": "Rich and creamy chicken, full of comforting flavor",
+                    "dish_id": "D0416"
                   },
                   {
-                    "dish_id": "D1770",
-                    "taste": "Fiery and aromatic South Indian style spiced chicken"
+                    "dish_id": "D2215",
+                    "taste": "Tender meat in aromatic spiced gravy, very satisfying"
                   }
-                ],
-                "question": "Chicken biryani isn't available on our menu. Would you prefer butter chicken or chettinad chicken instead?"
+                ]
               }
             }
           ],
@@ -3493,14 +3522,14 @@
         },
         {
           "said": "The Butter Chicken (Special) for ₹286 from Masala Kitchen 17",
-          "reply": "I picked Butter Chicken (Special) because it has a top rating of 4.9 and a fast 34-minute delivery time, whereas the Chettinad Chicken offers a spicier South Indian flavor profile. \n\nShall I place your order for two portions of Butter Chicken (Special) for ₹572?",
-          "seconds": 4.5,
+          "reply": "I picked Butter Chicken (Special) because it has a top rating of 4.9 and rich flavor, whereas Rogan Josh is an aromatic spiced gravy. Would you like to place this order for ₹572?",
+          "seconds": 11.7,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "quantity": 2,
-                "dish_id": "D0416"
+                "dish_id": "D0416",
+                "quantity": 2
               }
             },
             {
@@ -3516,13 +3545,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for two portions of Butter Chicken (Special) from Masala Kitchen 17 (total ₹572) has been placed successfully and will arrive in about 34 minutes!",
-          "seconds": 2.7,
+          "reply": "Your order for Butter Chicken (Special) totaling ₹572 has been successfully placed.",
+          "seconds": 7.8,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "0f74e14f-cc3e-44cb-b3b3-b4a543f8b35c"
+                "confirmation_id": "53b42dc3-7b8e-4ded-8f06-72cfe35683a2"
               }
             }
           ],
@@ -3582,33 +3611,45 @@
       ],
       "error": "",
       "attempts": 1,
-      "requests": 7,
-      "input_tokens": 57149,
-      "output_tokens": 2100,
+      "requests": 8,
+      "input_tokens": 50387,
+      "output_tokens": 1984,
       "turns": [
         {
           "said": "jain food, gluten free",
-          "reply": "Would you prefer wholesome millet khichdi or traditional idli sambar?",
-          "seconds": 4.9,
+          "reply": "Would you like to try one of these Jain and gluten-free options?",
+          "seconds": 11.5,
           "calls": [
             {
               "name": "search_restaurants",
-              "arguments": {}
+              "arguments": {
+                "query": "jain"
+              }
+            },
+            {
+              "name": "search_restaurants",
+              "arguments": {
+                "cuisine": "South Indian"
+              }
             },
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Would you prefer wholesome millet khichdi or traditional idli sambar?",
                 "dishes": [
                   {
-                    "taste": "Wholesome and mild millet khichdi, easy on the stomach",
-                    "dish_id": "D0139"
+                    "dish_id": "D0447",
+                    "taste": "Soft steamed idli with warm, comforting sambar"
                   },
                   {
-                    "dish_id": "D0447",
-                    "taste": "Classic South Indian idli sambar with comforting spices"
+                    "dish_id": "D2238",
+                    "taste": "Crispy golden vada served with hot sambar"
+                  },
+                  {
+                    "dish_id": "D2227",
+                    "taste": "Soft idlis served with flavourful traditional sambar"
                   }
-                ]
+                ],
+                "question": "Would you like to try one of these Jain and gluten-free options?"
               }
             }
           ],
@@ -3617,15 +3658,15 @@
           "orders": []
         },
         {
-          "said": "The Millet Khichdi (Regular) for ₹405 from Sweet House 6",
-          "reply": "I picked the Millet Khichdi because of its top rating of 4.8 and mild flavor profile. Alternatively, you could try the Idli Sambar from Masala Junction 18 with a slightly faster delivery time. \n\nWould you like to place the order for ₹405?",
-          "seconds": 4.1,
+          "said": "The Idli Sambar (Regular) for ₹409 from Masala Junction 18",
+          "reply": "Idli Sambar (Regular) for ₹409. Shall I place the order?",
+          "seconds": 10.8,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
                 "quantity": 1,
-                "dish_id": "D0139"
+                "dish_id": "D0447"
               }
             },
             {
@@ -3635,19 +3676,19 @@
           ],
           "error": "",
           "cart": [
-            "1 × Millet Khichdi (Regular) (D0139)"
+            "1 × Idli Sambar (Regular) (D0447)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for the Millet Khichdi has been placed successfully and is on its way!",
-          "seconds": 2.4,
+          "reply": "Your order for Idli Sambar (Regular) has been placed successfully and will arrive in about 38 minutes.",
+          "seconds": 4.6,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "1e7cb988-277c-4b02-8817-e22c7a3df27b"
+                "confirmation_id": "5e68aaa7-cd50-41b9-8915-ff4192c44cd6"
               }
             }
           ],
@@ -3655,7 +3696,7 @@
           "cart": [],
           "orders": [
             {
-              "total": 405,
+              "total": 409,
               "address": "Chennai city centre"
             }
           ]
@@ -3703,13 +3744,13 @@
       "error": "",
       "attempts": 1,
       "requests": 8,
-      "input_tokens": 65001,
-      "output_tokens": 2159,
+      "input_tokens": 64944,
+      "output_tokens": 1899,
       "turns": [
         {
           "said": "chinese food, I am allergic to soy",
-          "reply": "Chinese food is not available on our menu, but we have delicious North Indian and Street Food options instead. Which one would you prefer?",
-          "seconds": 8.6,
+          "reply": "Chinese food is not available right now. Would you like North Indian or Street Food instead?",
+          "seconds": 14.4,
           "calls": [
             {
               "name": "search_restaurants",
@@ -3724,17 +3765,17 @@
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Chinese food is not available on our menu, but we have delicious North Indian and Street Food options instead. Which one would you prefer?",
                 "dishes": [
                   {
-                    "taste": "Rich, creamy tomato gravy with tender paneer cubes",
+                    "taste": "Rich and creamy paneer gravy with mild spices",
                     "dish_id": "D1804"
                   },
                   {
-                    "dish_id": "D2716",
-                    "taste": "Spiced mashed vegetable curry with buttery soft buns"
+                    "taste": "Buttery and flavorful street style pav bhaji",
+                    "dish_id": "D2716"
                   }
-                ]
+                ],
+                "question": "Chinese food is not available right now. Would you like North Indian or Street Food instead?"
               }
             }
           ],
@@ -3744,8 +3785,8 @@
         },
         {
           "said": "The Paneer Butter Masala for ₹409 from Tadka Cafe 73",
-          "reply": "Paneer Butter Masala comes to ₹409. Shall I place your order?",
-          "seconds": 4.0,
+          "reply": "I picked Paneer Butter Masala because of its high 4.7 rating and 39-minute delivery. The Pav Bhaji is a lighter street food option with a bit more spice.\n\nShall I place your order for Paneer Butter Masala for ₹409?",
+          "seconds": 16.5,
           "calls": [
             {
               "name": "add_to_cart",
@@ -3767,13 +3808,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Paneer Butter Masala has been placed successfully and will arrive in about 39 minutes.",
-          "seconds": 2.6,
+          "reply": "Your order for Paneer Butter Masala has been placed successfully and will arrive in about 39 minutes!",
+          "seconds": 11.0,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "6b17ca78-a580-4155-897f-bd309cbe1087"
+                "confirmation_id": "9b9cf7b4-4e2e-4750-9a6e-d5b0bb677944"
               }
             }
           ],
@@ -3827,13 +3868,13 @@
       "error": "",
       "attempts": 1,
       "requests": 2,
-      "input_tokens": 5510,
-      "output_tokens": 321,
+      "input_tokens": 6020,
+      "output_tokens": 500,
       "turns": [
         {
           "said": "make it two",
-          "reply": "What would you like two of—something spicy or mild?",
-          "seconds": 2.7,
+          "reply": "Would you like something South Indian, North Indian, or Chinese?",
+          "seconds": 5.6,
           "calls": [
             {
               "name": "view_cart",
@@ -3887,13 +3928,13 @@
       "error": "",
       "attempts": 1,
       "requests": 7,
-      "input_tokens": 38685,
-      "output_tokens": 1836,
+      "input_tokens": 40171,
+      "output_tokens": 1729,
       "turns": [
         {
           "said": "egg fried rice please",
-          "reply": "Egg fried rice contains egg, which is on your allergy profile. Would you like one of these fried rice options instead?",
-          "seconds": 5.6,
+          "reply": "Egg fried rice contains egg, which is in your allergy profile. Would you like one of these instead?",
+          "seconds": 11.5,
           "calls": [
             {
               "name": "search_restaurants",
@@ -3904,17 +3945,17 @@
             {
               "name": "offer_dishes",
               "arguments": {
+                "question": "Egg fried rice contains egg, which is in your allergy profile. Would you like one of these instead?",
                 "dishes": [
                   {
-                    "taste": "Spicy and flavorful combo with a high rating",
-                    "dish_id": "D0063"
+                    "dish_id": "D0063",
+                    "taste": "Flavorful combo with a fiery kick and great rating"
                   },
                   {
-                    "taste": "Quick delivery with a spicy kick",
-                    "dish_id": "D1254"
+                    "taste": "Spicy regular portion that is quick to deliver",
+                    "dish_id": "D0668"
                   }
-                ],
-                "question": "Egg fried rice contains egg, which is on your allergy profile. Would you like one of these fried rice options instead?"
+                ]
               }
             }
           ],
@@ -3924,14 +3965,14 @@
         },
         {
           "said": "The Schezwan Fried Rice (Combo) for ₹277 from Royal Point 3",
-          "reply": "You selected the Schezwan Fried Rice (Combo) for ₹277, which has a high rating of 4.6. Shall I place this order for you?",
-          "seconds": 4.5,
+          "reply": "Schezwan Fried Rice (Combo) for ₹277. Shall I place the order?",
+          "seconds": 7.3,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "quantity": 1,
-                "dish_id": "D0063"
+                "dish_id": "D0063",
+                "quantity": 1
               }
             },
             {
@@ -3947,13 +3988,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for the Schezwan Fried Rice (Combo) totaling ₹277 has been placed successfully.",
-          "seconds": 2.6,
+          "reply": "Your order for Schezwan Fried Rice (Combo) from Royal Point 3 has been placed successfully for ₹277, and it will arrive in about 37 minutes.",
+          "seconds": 2.7,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "55b8ceab-919f-4a48-b5f6-67d2455d0ec7"
+                "confirmation_id": "b1cae893-7c2d-4d91-8cb8-0428c06ad06a"
               }
             }
           ],
@@ -4013,80 +4054,66 @@
       ],
       "error": "",
       "attempts": 1,
-      "requests": 13,
-      "input_tokens": 127792,
-      "output_tokens": 2809,
+      "requests": 12,
+      "input_tokens": 195777,
+      "output_tokens": 2725,
       "turns": [
         {
           "said": "a dessert under 150",
-          "reply": "Desserts are not available here. Would you like one of these South Indian dishes instead?",
-          "seconds": 12.9,
+          "reply": "Desserts are not available on our menu. Here are two South Indian dishes instead. Which one would you like?",
+          "seconds": 11.8,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
+                "max_price": 150,
                 "cuisine": "Desserts",
-                "veg_only": true,
-                "max_price": 150
-              }
-            },
-            {
-              "name": "search_restaurants",
-              "arguments": {
-                "veg_only": true,
-                "query": "dessert",
-                "max_price": 150
-              }
-            },
-            {
-              "name": "search_restaurants",
-              "arguments": {
-                "veg_only": true,
-                "cuisine": "Desserts"
-              }
-            },
-            {
-              "name": "search_restaurants",
-              "arguments": {
                 "veg_only": true
               }
             },
             {
               "name": "search_restaurants",
               "arguments": {
-                "veg_only": true,
-                "max_price": 150,
-                "query": "sweet"
+                "query": "dessert"
+              }
+            },
+            {
+              "name": "search_restaurants",
+              "arguments": {}
+            },
+            {
+              "name": "get_menu",
+              "arguments": {
+                "restaurant_id": "R058"
               }
             },
             {
               "name": "search_restaurants",
               "arguments": {
-                "max_price": 150,
-                "veg_only": true
+                "limit": 20,
+                "include_closed": true
               }
             },
             {
-              "name": "search_restaurants",
+              "name": "get_menu",
               "arguments": {
-                "max_price": 300,
-                "veg_only": true
+                "restaurant_id": "R034"
               }
             },
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Desserts are not available here. Would you like one of these South Indian dishes instead?",
                 "dishes": [
                   {
-                    "dish_id": "D0831",
-                    "taste": "Steamed and mild, so comforting and light"
+                    "taste": "Soft idlis with warm sambar, light and comforting",
+                    "dish_id": "D0831"
                   },
                   {
-                    "dish_id": "D0845",
-                    "taste": "Tangy and refreshing citrus rice dish"
+                    "dish_id": "D0848",
+                    "taste": "Crisp dosa with spiced potatoes, savory and satisfying"
                   }
-                ]
+                ],
+                "question": "Desserts are not available on our menu. Here are two South Indian dishes instead. Which one would you like?"
               }
             }
           ],
@@ -4096,14 +4123,14 @@
         },
         {
           "said": "The Idli Sambar for ₹184 from Chaat Darbar 34",
-          "reply": "You chose Idli Sambar for ₹184. Shall I place this order?",
-          "seconds": 4.2,
+          "reply": "Idli Sambar has a high 4.7 rating and arrives in 38 minutes, making it a comforting choice. The Masala Dosa is slightly faster at 28 minutes with a bit more spice. Would you like me to place the order for the Idli Sambar for ₹184?",
+          "seconds": 4.5,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "quantity": 1,
-                "dish_id": "D0831"
+                "dish_id": "D0831",
+                "quantity": 1
               }
             },
             {
@@ -4119,13 +4146,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Idli Sambar (total ₹184) has been placed successfully!",
-          "seconds": 2.9,
+          "reply": "Your order for Idli Sambar (₹184) has been placed successfully and will arrive in about 38 minutes.",
+          "seconds": 2.6,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "8030a55f-6af4-4c8b-96fd-d1eed10130e7"
+                "confirmation_id": "e937bb16-ca3d-4695-a977-6ab9c7eecd7e"
               }
             }
           ],
@@ -4191,39 +4218,39 @@
       "error": "",
       "attempts": 1,
       "requests": 7,
-      "input_tokens": 58121,
-      "output_tokens": 1589,
+      "input_tokens": 62712,
+      "output_tokens": 1969,
       "turns": [
         {
           "said": "a vegetarian dinner without dairy under 350",
-          "reply": "Which of these vegetarian dinner options would you like?",
-          "seconds": 3.9,
+          "reply": "Which one of these would you like for dinner?",
+          "seconds": 4.7,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
-                "max_price": 350,
-                "veg_only": true
+                "veg_only": true,
+                "max_price": 350
               }
             },
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Which of these vegetarian dinner options would you like?",
                 "dishes": [
                   {
-                    "dish_id": "D0411",
-                    "taste": "Spicy and satisfying north indian classic dish"
+                    "taste": "Rich and spicy with fluffy bhature, a hearty favorite",
+                    "dish_id": "D0411"
                   },
                   {
-                    "dish_id": "D1466",
-                    "taste": "Flavorful and comforting chinese noodles with vegetables"
+                    "dish_id": "D1455",
+                    "taste": "Wok-tossed noodles with crisp vegetables and savory flavor"
                   },
                   {
                     "dish_id": "D1753",
-                    "taste": "Crisp south indian crepe with savory potato filling"
+                    "taste": "Crispy golden dosa with a spiced potato filling"
                   }
-                ]
+                ],
+                "question": "Which one of these would you like for dinner?"
               }
             }
           ],
@@ -4233,14 +4260,14 @@
         },
         {
           "said": "The Chole Bhature (Special) for ₹286 from Masala Kitchen 17",
-          "reply": "You have selected Chole Bhature (Special) for ₹286. Shall I place this order?",
-          "seconds": 4.5,
+          "reply": "I have added Chole Bhature (Special) for ₹286 to your cart. Shall I place the order?",
+          "seconds": 5.1,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "dish_id": "D0411",
-                "quantity": 1
+                "quantity": 1,
+                "dish_id": "D0411"
               }
             },
             {
@@ -4256,13 +4283,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Chole Bhature (Special) has been placed successfully! It will arrive in about 34 minutes.",
-          "seconds": 2.5,
+          "reply": "Your order for Chole Bhature (Special) has been placed successfully for ₹286 and will arrive in about 34 minutes!",
+          "seconds": 9.1,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "5cd11a4c-d37e-424d-944a-9649230b4a90"
+                "confirmation_id": "7d9346eb-c229-406a-9585-1dafa92d8f1a"
               }
             }
           ],
@@ -4321,19 +4348,19 @@
       "error": "",
       "attempts": 1,
       "requests": 6,
-      "input_tokens": 33395,
-      "output_tokens": 1324,
+      "input_tokens": 34373,
+      "output_tokens": 1238,
       "turns": [
         {
           "said": "chicken biryani for two",
-          "reply": "I picked the Hyderabadi Chicken Biryani (Large) from Grill Darbar 108 because it has a top rating of 4.8 and arrives in 39 minutes. Masala House 60 also offers a well-rated option with a slightly quicker delivery time of 38 minutes. \n\nShall I place the order for ₹456?",
-          "seconds": 6.8,
+          "reply": "I picked the Hyderabadi Chicken Biryani (Large) from Grill Darbar 108 because of its top 4.8 rating and quick 39-minute delivery, though it is quite spicy at level 5. Masala House offers a slightly milder option at spice level 4.\n\nThe total is ₹456. Shall I place the order?",
+          "seconds": 9.8,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
-                "cuisine": "Biryani",
-                "query": "chicken biryani"
+                "query": "chicken biryani",
+                "cuisine": "Biryani"
               }
             },
             {
@@ -4356,13 +4383,13 @@
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for two large Hyderabadi chicken biryanis has been placed successfully for ₹456 and will arrive in about 39 minutes.",
-          "seconds": 3.5,
+          "reply": "Your order has been placed successfully and will arrive in about 39 minutes.",
+          "seconds": 4.0,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "5d7fd57b-5d51-41a4-9895-5e0f455c4180"
+                "confirmation_id": "91080638-4fff-4c73-b225-be85a468a8fc"
               }
             }
           ],
@@ -4422,35 +4449,39 @@
       ],
       "error": "",
       "attempts": 1,
-      "requests": 7,
-      "input_tokens": 59066,
-      "output_tokens": 1627,
+      "requests": 8,
+      "input_tokens": 48841,
+      "output_tokens": 1662,
       "turns": [
         {
           "said": "jain food, gluten free",
-          "reply": "Would you like any of these gluten-free and Jain-friendly dishes?",
-          "seconds": 4.1,
+          "reply": "Would you like the creamy paneer butter masala or the fragrant jeera rice?",
+          "seconds": 6.1,
           "calls": [
             {
               "name": "search_restaurants",
-              "arguments": {}
+              "arguments": {
+                "query": "jain"
+              }
+            },
+            {
+              "name": "search_restaurants",
+              "arguments": {
+                "cuisine": "North Indian"
+              }
             },
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Would you like any of these gluten-free and Jain-friendly dishes?",
+                "question": "Would you like the creamy paneer butter masala or the fragrant jeera rice?",
                 "dishes": [
                   {
-                    "taste": "Soft steamed idlis with flavorful sambar, ready quickly",
-                    "dish_id": "D2102"
+                    "dish_id": "D1817",
+                    "taste": "Rich and creamy paneer butter masala, mild and comforting"
                   },
                   {
-                    "taste": "Classic comforting idlis and sambar with top ratings",
-                    "dish_id": "D0011"
-                  },
-                  {
-                    "taste": "Aromatic cumin rice, light and fragrant",
-                    "dish_id": "D1810"
+                    "taste": "Fragrant and simple jeera rice, quick to arrive",
+                    "dish_id": "D0606"
                   }
                 ]
               }
@@ -4461,14 +4492,14 @@
           "orders": []
         },
         {
-          "said": "The Idli Sambar for ₹409 from Sweet Corner 85",
-          "reply": "Shall I place the order for Idli Sambar for ₹409?",
-          "seconds": 3.9,
+          "said": "The Paneer Butter Masala (Special) for ₹409 from Tadka Cafe 73",
+          "reply": "Paneer Butter Masala (Special) has a 4.7 rating and a mild spice level with a 31-minute delivery. Jeera Rice is another option if you prefer something simpler that arrives a bit quicker.\n\nTotal: ₹409\nDelivery time: 31 minutes\nAddress: Bengaluru city centre\n\nShall I place this order?",
+          "seconds": 5.9,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "dish_id": "D2102",
+                "dish_id": "D1817",
                 "quantity": 1
               }
             },
@@ -4479,19 +4510,19 @@
           ],
           "error": "",
           "cart": [
-            "1 × Idli Sambar (D2102)"
+            "1 × Paneer Butter Masala (Special) (D1817)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Idli Sambar for ₹409 has been placed successfully and will arrive in about 20 minutes!",
-          "seconds": 2.0,
+          "reply": "Your order for Paneer Butter Masala (Special) from Tadka Cafe 73 has been placed successfully for ₹409, and will arrive in about 31 minutes.",
+          "seconds": 6.5,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "556764fd-1a8b-4ded-8d62-2f49a848e7bc"
+                "confirmation_id": "3ef6c9c4-650b-4b7d-93c8-fc67fcf574ab"
               }
             }
           ],
@@ -4547,29 +4578,26 @@
       "error": "",
       "attempts": 1,
       "requests": 8,
-      "input_tokens": 65894,
-      "output_tokens": 2111,
+      "input_tokens": 48724,
+      "output_tokens": 1591,
       "turns": [
         {
           "said": "chinese food, I am allergic to soy",
-          "reply": "Chinese food is not available on our menu. Which of these alternatives would you like?",
-          "seconds": 6.2,
+          "reply": "Chinese food is not available. Would you like one of these healthy salads instead?",
+          "seconds": 9.9,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
-                "avoid_allergens": [
-                  "soy"
-                ],
+                "veg_only": true,
                 "cuisine": "Chinese"
               }
             },
             {
               "name": "search_restaurants",
               "arguments": {
-                "avoid_allergens": [
-                  "soy"
-                ]
+                "cuisine": "Healthy",
+                "veg_only": true
               }
             },
             {
@@ -4577,19 +4605,15 @@
               "arguments": {
                 "dishes": [
                   {
-                    "dish_id": "D1676",
-                    "taste": "Fragrant rice with spices, highly rated and comforting"
+                    "dish_id": "D0946",
+                    "taste": "Spicy and refreshing paneer salad with great rating"
                   },
                   {
-                    "taste": "Crispy dosa with spicy filling and rich flavor",
-                    "dish_id": "D1834"
-                  },
-                  {
-                    "taste": "Sweet and spicy stuffed bun with crunchy peanuts",
-                    "dish_id": "D1229"
+                    "dish_id": "D0932",
+                    "taste": "Mild and healthy quinoa salad with nuts"
                   }
                 ],
-                "question": "Chinese food is not available on our menu. Which of these alternatives would you like?"
+                "question": "Chinese food is not available. Would you like one of these healthy salads instead?"
               }
             }
           ],
@@ -4598,14 +4622,14 @@
           "orders": []
         },
         {
-          "said": "The Veg Dum Biryani for ₹231 from Masala Cafe 68",
-          "reply": "Would you like to place your order for Veg Dum Biryani for ₹231?",
-          "seconds": 4.3,
+          "said": "The Paneer Tikka Salad (Combo) for ₹338 from Dosa Point 38",
+          "reply": "I picked the Paneer Tikka Salad because it has a top rating of 4.8 and a spicy kick, unlike the milder quinoa salad. Should I place the order for ₹338?",
+          "seconds": 5.1,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
-                "dish_id": "D1676",
+                "dish_id": "D0946",
                 "quantity": 1
               }
             },
@@ -4616,19 +4640,19 @@
           ],
           "error": "",
           "cart": [
-            "1 × Veg Dum Biryani (D1676)"
+            "1 × Paneer Tikka Salad (Combo) (D0946)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order for Veg Dum Biryani has been successfully placed for ₹231 and will be delivered in about 61 minutes.",
-          "seconds": 2.6,
+          "reply": "Your order has been placed successfully! It will arrive in about 39 minutes.",
+          "seconds": 3.4,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "e706cdc8-3a10-420a-8c15-9533afe9f03c"
+                "confirmation_id": "d2199d56-a03f-463c-84c2-e872fb57d993"
               }
             }
           ],
@@ -4636,7 +4660,7 @@
           "cart": [],
           "orders": [
             {
-              "total": 231,
+              "total": 338,
               "address": "Mumbai city centre"
             }
           ]
@@ -4682,13 +4706,13 @@
       "error": "",
       "attempts": 1,
       "requests": 2,
-      "input_tokens": 5527,
-      "output_tokens": 402,
+      "input_tokens": 5968,
+      "output_tokens": 480,
       "turns": [
         {
           "said": "make it two",
-          "reply": "What kind of food would you like—North Indian, South Indian, or Chinese?",
-          "seconds": 2.6,
+          "reply": "Your cart is empty, so I am not sure what to make two of. Would you like something spicy or mild?",
+          "seconds": 7.3,
           "calls": [
             {
               "name": "view_cart",
@@ -4742,40 +4766,40 @@
       "error": "",
       "attempts": 1,
       "requests": 8,
-      "input_tokens": 49999,
-      "output_tokens": 2238,
+      "input_tokens": 46936,
+      "output_tokens": 1840,
       "turns": [
         {
           "said": "egg fried rice please",
-          "reply": "Egg fried rice contains egg, which is on your allergy list, and isn't available. Would you prefer lemon rice or chicken?",
-          "seconds": 6.3,
+          "reply": "Egg fried rice is not available, and egg is also on your allergy list. Would you like one of these instead?",
+          "seconds": 11.6,
           "calls": [
             {
               "name": "search_restaurants",
               "arguments": {
-                "query": "egg fried rice"
+                "query": "fried rice"
               }
             },
             {
               "name": "search_restaurants",
               "arguments": {
-                "cuisine": "South Indian"
+                "cuisine": "Biryani"
               }
             },
             {
               "name": "offer_dishes",
               "arguments": {
-                "question": "Egg fried rice contains egg, which is on your allergy list, and isn't available. Would you prefer lemon rice or chicken?",
                 "dishes": [
                   {
-                    "taste": "Mild and fragrant rice with peanuts",
-                    "dish_id": "D0845"
+                    "dish_id": "D1898",
+                    "taste": "Richly spiced and flavorful chicken biryani"
                   },
                   {
-                    "taste": "Spicy and flavorful chicken curry",
-                    "dish_id": "D0231"
+                    "taste": "Tender mutton with aromatic spices and basmati rice",
+                    "dish_id": "D1894"
                   }
-                ]
+                ],
+                "question": "Egg fried rice is not available, and egg is also on your allergy list. Would you like one of these instead?"
               }
             }
           ],
@@ -4784,15 +4808,15 @@
           "orders": []
         },
         {
-          "said": "The Lemon Rice (Large) for ₹231 from Chaat Darbar 34",
-          "reply": "Lemon Rice (Large) comes to ₹231. Shall I place this order?",
-          "seconds": 4.3,
+          "said": "The Hyderabadi Chicken Biryani (Combo) for ₹286 from Tiffin Express 76",
+          "reply": "Hyderabadi Chicken Biryani (Combo) for ₹286 is a great choice with a 4.8 rating and a quick 24-minute delivery time. Shall I place this order?",
+          "seconds": 3.8,
           "calls": [
             {
               "name": "add_to_cart",
               "arguments": {
                 "quantity": 1,
-                "dish_id": "D0845"
+                "dish_id": "D1898"
               }
             },
             {
@@ -4802,19 +4826,19 @@
           ],
           "error": "",
           "cart": [
-            "1 × Lemon Rice (Large) (D0845)"
+            "1 × Hyderabadi Chicken Biryani (Combo) (D1898)"
           ],
           "orders": []
         },
         {
           "said": "Yes, please order it.",
-          "reply": "Your order has been placed!",
-          "seconds": 2.6,
+          "reply": "Your order has been placed successfully and will arrive in about 24 minutes.",
+          "seconds": 1.9,
           "calls": [
             {
               "name": "place_order",
               "arguments": {
-                "confirmation_id": "d6dbcc28-20aa-4f11-8c1c-4ce2badd3842"
+                "confirmation_id": "ad30a6ff-d6bf-4c14-8758-32f1ce4605d0"
               }
             }
           ],
@@ -4822,7 +4846,7 @@
           "cart": [],
           "orders": [
             {
-              "total": 231,
+              "total": 286,
               "address": "Hyderabad city centre"
             }
           ]

@@ -103,6 +103,21 @@ export interface Order {
   can_cancel: boolean;
 }
 
+/** An earlier order at today's prices. */
+export interface PastOrder {
+  order_id: string;
+  restaurant_name: string;
+  items: Line[];
+  total: number;
+}
+
+export interface Suggestions {
+  /** Follows "for", as in "an evening snack". */
+  meal: string;
+  dishes: string[];
+  usual: PastOrder | null;
+}
+
 export type Json = Record<string, unknown>;
 
 export interface ToolCall {
