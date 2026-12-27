@@ -43,8 +43,15 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 MAX_STEPS = 10  # answers from the model for one message, each of which can use tools
+MAX_SEARCHES = 5  # for one message. More only try other words for what is not there
 MAX_SECONDS = 180
 ORDERS_REMEMBERED = 5  # different past orders that the model is told about
+SEARCH = "search_restaurants"
+ENOUGH_SEARCHES = (
+    "ENOUGH_SEARCHES: What they asked for is not available, so stop searching. Say so, and offer the closest dishes "
+    "you have found, or ask which of the available cuisines they would like. Claim nothing that the results do not "
+    "show, such as what the lowest price is."
+)
 STUCK = "Sorry, I could not work that out. Could you put it another way?"
 
 PROMPT = """\
@@ -340,7 +347,7 @@ class Turn:
 
     async def _work(self, mcp: Client, prompt: Message) -> None:
         """Let the model use tools until it has something to say to the user."""
-        tools = [
+        tools: list[Message] = [
             {
                 "type": "function",
                 "function": {"name": tool.name, "description": tool.description, "parameters": tool.input_schema},
@@ -349,7 +356,10 @@ class Turn:
         ]
         tools.append(describe_tool())
         for _ in range(MAX_STEPS):
-            message = await self._ask([prompt, *self._history], tools)
+            # A refusal explains why there are no more searches. After that, the tool is gone
+            spent = len(searches_since_user(self._history)) > MAX_SEARCHES
+            usable = [tool for tool in tools if not (spent and tool["function"]["name"] == SEARCH)]
+            message = await self._ask([prompt, *self._history], usable)
             calls = message.get("tool_calls", [])
             results = [await self._use_tool(mcp, call) for call in calls]
             if calls:
@@ -385,10 +395,12 @@ class Turn:
         refusal = None
         if described.name == "place_order":
             refusal = order_refusal(self._history, described.arguments.get("confirmation_id"))
+        elif described.name == SEARCH and len(searches_since_user(self._history)) >= MAX_SEARCHES:
+            refusal = ENOUGH_SEARCHES
         if refusal:
             result = {"error": refusal}
         elif described.name == OFFER_DISHES:
-            result = offer_dishes(self._history, described.arguments)
+            result = offer_dishes(self._history, described.arguments, price_limit(self._history))
         else:
             result = await call_tool(mcp, described.name, described.arguments)
         self._events.put_nowait(ToolResult(id=described.id, ok="error" not in result, result=result))
@@ -402,6 +414,23 @@ class Turn:
                 chat.save(session, self._user_id, messages)
 
         await asyncio.to_thread(save)
+
+
+def searches_since_user(history: Sequence[Message]) -> list[dict[str, Any]]:
+    """Return the filters of every search since the user's latest message, oldest first."""
+    searches: list[dict[str, Any]] = []
+    for message in reversed(history):
+        if message["role"] == "user":
+            break
+        calls = [chat.describe_call(call) for call in message.get("tool_calls") or []]
+        searches = [call.arguments for call in calls if call.name == SEARCH] + searches
+    return searches
+
+
+def price_limit(history: Sequence[Message]) -> int | None:
+    """Return the lowest price limit searched for since the user's latest message."""
+    limits = [filters.get("max_price") for filters in searches_since_user(history)]
+    return min((limit for limit in limits if isinstance(limit, int)), default=None)
 
 
 def find_question(results: Sequence[Message]) -> str | None:

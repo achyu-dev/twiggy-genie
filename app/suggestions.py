@@ -5,6 +5,7 @@ how they taste. The names, prices, ratings and times come from what the search r
 """
 
 import json
+import re
 from typing import TYPE_CHECKING, Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
@@ -15,6 +16,7 @@ if TYPE_CHECKING:
     from app.llm import Message
 
 TOOL_NAME = "offer_dishes"
+OVER_LIMIT = "OVER_LIMIT"
 
 # Not a `type` alias: its description would sit beside a $ref in the schema, where Gemini ignores it
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -40,7 +42,7 @@ class Offer(BaseModel):
     dishes: list[Choice] = Field(min_length=2, max_length=3, description="Different kinds of dishes, best first")
     question: ShortText = Field(
         description="One short sentence that asks which one they want. If what they asked for is not available, or not "
-        "safe for them, say that and why first"
+        "safe for them, say that and why first. If a dish costs more than their limit, say that and name the limit"
     )
 
 
@@ -68,12 +70,15 @@ def describe_tool() -> Message:
     }
 
 
-def offer_dishes(history: Sequence[Message], arguments: dict[str, Any]) -> dict[str, Any]:
+def offer_dishes(
+    history: Sequence[Message], arguments: dict[str, Any], price_limit: int | None = None
+) -> dict[str, Any]:
     """Check an offer, and fill in the facts about each dish.
 
     Args:
         history: The conversation, with the results of earlier tool calls.
         arguments: What the model passed, in the shape of Offer.
+        price_limit: The highest price that was searched for. Dishes above it are offered only if the user is told.
 
     Returns:
         The suggestions and the question, or the reason why they cannot be shown.
@@ -94,7 +99,34 @@ def offer_dishes(history: Sequence[Message], arguments: dict[str, Any]) -> dict[
             "Offer only dishes that the tools returned."
         }
     suggestions = [Suggestion(**found[choice.dish_id], taste=choice.taste) for choice in offer.dishes]
-    return {"suggestions": [each.model_dump() for each in suggestions], "question": offer.question}
+    question = offer.question
+    if price_limit is not None and not names_amount(question, price_limit):
+        above = [each for each in suggestions if each.price > price_limit]
+        if above and not was_told_about_limit(history):
+            dish = above[0]
+            return {
+                "error": f"{OVER_LIMIT}: You searched up to ₹{price_limit}, but {dish.name} costs ₹{dish.price}. "
+                f"Offer dishes within ₹{price_limit}. If there are none, say so in the question and name the limit."
+            }
+        if above:  # it ignored that, so say it here rather than refuse again and again
+            who = "These" if len(above) == len(suggestions) else "Some of these"
+            question = f"{who} cost more than ₹{price_limit}. {question}"
+    return {"suggestions": [each.model_dump() for each in suggestions], "question": question}
+
+
+def names_amount(text: str, amount: int) -> bool:
+    """Check whether a text mentions an amount, written like 1500 or 1,500."""
+    return str(amount) in re.findall(r"\d+", text.replace(",", ""))
+
+
+def was_told_about_limit(history: Sequence[Message]) -> bool:
+    """Check whether an offer was already refused for its price since the user's latest message."""
+    for message in reversed(history):
+        if message["role"] == "user":
+            return False
+        if message["role"] == "tool" and json.loads(message["content"]).get("error", "").startswith(OVER_LIMIT):
+            return True
+    return False
 
 
 def find_dishes(history: Sequence[Message]) -> dict[str, dict[str, Any]]:

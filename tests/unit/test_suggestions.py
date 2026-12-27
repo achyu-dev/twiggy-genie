@@ -70,3 +70,25 @@ def test_dishes_the_user_cannot_order_are_refused(later: dict[str, Any]) -> None
 def test_malformed_offers_are_refused(arguments: dict[str, Any]) -> None:
     history = [search(*(dish(f"D{number}") for number in range(1, 5)))]
     assert offer_dishes(history, arguments)["error"].startswith("INVALID_OFFER")
+
+
+def test_a_dish_over_the_limit_needs_an_explanation() -> None:
+    history = [{"role": "user", "content": "under 1500"}, search(dish("D1", price=1800), dish("D2", price=1600))]
+    refused = offer_dishes(history, offer("D1", "D2"), price_limit=1500)
+    assert refused["error"].startswith("OVER_LIMIT: You searched up to ₹1500, but Dish D1 costs ₹1800.")
+    honest = offer("D1", "D2", question="Nothing is under ₹1,500. Would one of these do?")
+    assert offer_dishes(history, honest, price_limit=1500)["question"] == honest["question"]
+
+    # The second time, the user is told anyway
+    told = offer_dishes([*history, result(refused)], offer("D1", "D2"), price_limit=1500)
+    assert told["question"] == "These cost more than ₹1500. Which one?"
+    some = offer_dishes([*history, result(refused)], offer("D1", "D2"), price_limit=1700)
+    assert some["question"] == "Some of these cost more than ₹1700. Which one?"
+    later = [*history, result(refused), {"role": "user", "content": "something else"}]
+    assert "error" in offer_dishes(later, offer("D1", "D2"), price_limit=1500)
+
+
+@pytest.mark.parametrize("limit", [None, 200, 500])
+def test_dishes_within_the_limit_need_no_explanation(limit: int | None) -> None:
+    answer = offer_dishes([search(dish("D1"), dish("D2"))], offer("D1", "D2"), price_limit=limit)
+    assert answer["question"] == "Which one?"

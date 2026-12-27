@@ -71,8 +71,9 @@ def app(database_url: str, llm: ScriptedLlm) -> FastAPI:
 
 
 @pytest.fixture(autouse=True)
-def fresh_script(llm: ScriptedLlm) -> Iterator[None]:
+def fresh_script(app: FastAPI, llm: ScriptedLlm, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     llm.script, llm.seen, llm.wait = [], [], None
+    monkeypatch.setattr(app.state.rate_limits.chat_address, "_tries", 1000)  # all the tests share one address
     yield
     assert not llm.script, "Genie stopped before the script ended"
 
@@ -249,6 +250,34 @@ async def test_a_long_conversation_is_cut_at_a_user_message(
 async def test_genie_gives_up_when_it_goes_in_circles(llm: ScriptedLlm, new_user: NewUser) -> None:
     llm.script = [[("view_cart", {})]] * genie.MAX_STEPS
     assert text_of(await say(new_user(), "hm")) == genie.STUCK
+
+
+async def test_searches_stop_when_nothing_is_found(llm: ScriptedLlm, new_user: NewUser) -> None:
+    user = new_user(city="Mumbai")
+    search = [("search_restaurants", {"query": "ice cream"})]
+    llm.script = [*[search] * (genie.MAX_SEARCHES + 1), "There are no desserts here."]
+    events = await say(user, "a dessert")
+    *found, refused = results_of(events)
+    assert [result["total_restaurants"] for result in found] == [0] * genie.MAX_SEARCHES
+    assert refused["error"] == genie.ENOUGH_SEARCHES
+    assert "search_restaurants" not in [tool["function"]["name"] for tool in llm.tools]
+    assert text_of(events) == "There are no desserts here."
+
+    llm.script = [search, "None either."]  # the next message starts afresh
+    assert "error" not in results_of(await say(user, "and now?"))[0]
+
+
+async def test_dishes_over_the_price_limit_are_not_offered_silently(llm: ScriptedLlm, new_user: NewUser) -> None:
+    choices = [{"dish_id": IDLI, "taste": "Soft and mild"}, {"dish_id": DOSA, "taste": "Crisp and hot"}]
+    llm.script = [
+        [("search_restaurants", {"query": "idli", "max_price": 90})],
+        [("get_menu", {"restaurant_id": "R001"})],
+        [("offer_dishes", {"dishes": choices, "question": "Which one?"})],
+        [("offer_dishes", {"dishes": choices, "question": "Nothing is under ₹90. Would one of these do?"})],
+    ]
+    events = await say(new_user(), "an idli under 90")
+    assert results_of(events)[2]["error"].startswith("OVER_LIMIT")
+    assert text_of(events) == "Nothing is under ₹90. Would one of these do?"
 
 
 @pytest.mark.parametrize("problem", [LlmError("quota"), RuntimeError("a bug")])

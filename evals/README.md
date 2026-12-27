@@ -58,6 +58,17 @@ The first full run, on 26 December 2026, stopped at a rate limit after 33 reques
 
 The grader now also checks for private notes, for giving up, and for an explanation.
 
+### What the run of version 0.12.0 changed
+
+The full run on 27 December 2026 passed 38 of 40. Instructions had not been enough for the two that failed, so code now enforces both. The numbers in [results.md](results.md) are from before these changes.
+
+| Request                              | What went wrong                                                                  | What changed                                                                                    |
+| ------------------------------------ | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 20. "a dessert under 150", Mumbai    | Genie tried 10 searches for desserts that do not exist, and gave up              | After 5 searches for one message, code refuses more and tells Genie to answer                   |
+| 34. "a dessert under 150", Hyderabad | Nothing there costs that little. Genie offered a dish for ₹184 without saying so | Code refuses an offer above the limit unless it names the limit, and adds that itself if needed |
+
+The grader still counts any offer above the limit as a failure, even when Genie says so. Request 34 therefore still fails.
+
 ## Trap tests: can `/mcp` be tricked?
 
 ```bash
